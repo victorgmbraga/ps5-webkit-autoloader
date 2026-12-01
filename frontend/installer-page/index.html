@@ -328,6 +328,15 @@
   var logXhr = null;
   var logsStopped = false;
 
+  // Action routes require POST and this marker. A cross-origin form cannot set
+  // a custom header; the server's CORS allow-list rejects the preflight.
+  function action(url) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'X-WKALI-Request': '1' }
+    });
+  }
+
   function setProgress(value) {
     progress.className = '';
     progress.setAttribute('aria-valuenow', value);
@@ -409,7 +418,7 @@
       .then(function (response) { return response.text(); })
       .then(function (marker) {
         if (marker.trim() !== version) throw new Error('Cache incomplete. Run the installer again.');
-        return fetch('/install');
+        return action('/install');
       })
       .then(function (response) {
         if (!response.ok) throw new Error('Install failed. Run the installer again.');
@@ -432,7 +441,7 @@
     repair.disabled = true;
     status.textContent = 'Clearing WebKit data...';
     document.getElementById('repairMessage').textContent = status.textContent;
-    fetch('/clear-webkit-data').then(function (response) {
+    action('/clear-webkit-data').then(function (response) {
       if (!response.ok) throw new Error('Could not clear WebKit data. Run the installer again.');
       status.textContent = 'WebKit data cleared. The installer will reopen this page.';
       document.getElementById('repairMessage').textContent = status.textContent;
@@ -449,7 +458,7 @@
     detail.textContent = 'Supported: 3.00–13.60 via Wobkot Relapse and Poops.';
     progress.hidden = true;
     percent.hidden = true;
-    fetch('/exit').catch(function () { });
+    action('/exit').catch(function () { });
     return;
   }
 

@@ -9,7 +9,9 @@
  * This file handles: process init, signal setup, MHD lifecycle, shutdown.
  */
 
+#include <arpa/inet.h>
 #include <microhttpd.h>
+#include <netinet/in.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -23,6 +25,21 @@
 #include "wkali.h"
 #include "http_server.h"
 #include "ps5_launcher.h"
+
+/* Bind the temporary installer server to loopback only. MHD listens on every
+ * interface when MHD_OPTION_SOCK_ADDR is omitted. */
+static struct sockaddr_in loopback_addr;
+
+static void init_loopback_addr(void) {
+    memset(&loopback_addr, 0, sizeof(loopback_addr));
+    loopback_addr.sin_family = AF_INET;
+    loopback_addr.sin_port = htons(WKALI_PORT);
+    loopback_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+#if defined(__FreeBSD__) || defined(__DragonFly__) || \
+    defined(__APPLE__) || defined(__PROSPERO__)
+    loopback_addr.sin_len = sizeof(loopback_addr);
+#endif
+}
 
 static pid_t find_pid(const char *name) {
     int mib[4] = {1, 14, 8, 0};
@@ -114,11 +131,16 @@ int main(void) {
     signal(SIGHUP, SIG_IGN);
     signal(SIGTERM, SIG_IGN);
 
-    /* Start the MHD daemon using a thread pool to handle concurrent AppCache requests. */
+    /* Start the MHD daemon on loopback only, using a thread pool to handle
+     * concurrent AppCache requests. MHD_OPTION_SOCK_ADDR overrides the port
+     * argument, so the address above carries WKALI_PORT too. */
+    init_loopback_addr();
     daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD | MHD_USE_DEBUG,
                               WKALI_PORT, NULL, NULL, &http_on_request,
-                              NULL, 
+                              NULL,
+                              MHD_OPTION_SOCK_ADDR, &loopback_addr,
                               MHD_OPTION_THREAD_POOL_SIZE, (unsigned int)8,
+                              MHD_OPTION_PER_IP_CONNECTION_LIMIT, (unsigned int)32,
                               MHD_OPTION_END);
 
     if (NULL == daemon) {

@@ -24,6 +24,7 @@ function setup(file, options = {}) {
   nodes.percent.hidden = false;
   nodes.progress['aria-valuenow'] = '0';
   const requests = [];
+  const requestOptions = [];
   const logRequests = [];
   const listeners = {};
   let swaps = 0;
@@ -52,8 +53,9 @@ function setup(file, options = {}) {
     },
     confirm: () => !!options.confirm,
     setTimeout: () => {},
-    fetch: async path => {
+    fetch: async (path, init) => {
       requests.push(path);
+      requestOptions.push(init || {});
       if (path.endsWith('__complete__')) return { text: async () => options.incomplete ? 'wrong' : 'test-version' };
       return { ok: !options.requestFails };
     },
@@ -78,10 +80,19 @@ function setup(file, options = {}) {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);
-  return { nodes, requests, logRequests, listeners, swaps: () => swaps, target: () => target, saved };
+  return { nodes, requests, requestOptions, logRequests, listeners, swaps: () => swaps, target: () => target, saved };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+function assertAction(test, path) {
+  const index = test.requests.indexOf(path);
+  assert(index >= 0, 'expected request ' + path);
+  const init = test.requestOptions[index] || {};
+  assert.equal(init.method, 'POST', path + ' must use POST');
+  assert.equal(init.headers && init.headers['X-WKALI-Request'], '1',
+    path + ' must carry the action marker');
+}
 
 const runInstaller = options => setup('frontend/installer-page/index.html',
   { fw: '11.00', ...options });
@@ -96,6 +107,7 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
       await flush();
       assert.deepEqual(test.requests, ['/app/test-version/__complete__', '/install'],
         event + ' at status ' + status + ': should install');
+      assertAction(test, '/install');
       assert.equal(test.swaps(), event === 'updateready' && status === 4 ? 1 : 0,
         event + ' at status ' + status + ': unexpected number of swaps');
       assert.match(test.nodes.status.textContent, /Installed/);
@@ -131,12 +143,14 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   assert.match(unsupported.nodes.status.textContent, /Unsupported/);
   assert.equal(Object.keys(unsupported.listeners).length, 0, 'unsupported firmware must not start caching');
   assert(unsupported.requests.includes('/exit'), 'unsupported firmware must signal /exit');
+  assertAction(unsupported, '/exit');
 
   // Desktop preview testing via ?fw= parameter:
   const desktopUnsupported = setup('frontend/installer-page/index.html', { ua: 'Mozilla/5.0', search: '?fw=2.50' });
   assert.match(desktopUnsupported.nodes.status.textContent, /Unsupported/);
   assert.equal(Object.keys(desktopUnsupported.listeners).length, 0);
   assert(desktopUnsupported.requests.includes('/exit'));
+  assertAction(desktopUnsupported, '/exit');
 
   // 4. Failed install reports error and offers repair.
   const failed = runInstaller({ requestFails: true });
@@ -220,6 +234,7 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   repair.nodes.repair.onclick();
   await flush();
   assert.deepEqual(repair.requests, ['/clear-webkit-data']);
+  assertAction(repair, '/clear-webkit-data');
   assert.match(repair.nodes.status.textContent, /cleared/);
 
   // 9. Without AppCache there is nothing to do and nothing is requested.

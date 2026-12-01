@@ -11,7 +11,10 @@ CFLAGS := -Os -Wall -ffunction-sections -fdata-sections -Iinclude -I$(INSTALLER_
 LDFLAGS := -Wl,--gc-sections
 LIBS := $(TARGET)/lib/libmicrohttpd.a -L$(TARGET)/lib -lpthread \
         -lSceNetCtl -lSceUserService -lSceSystemService -lSceAppInstUtil
-SRCS := src/main.c src/http_server.c $(INSTALLER_COMMON_SRCS)
+# The shared installer helper follows symlinks while clearing WebKit data;
+# use the hardened product-specific cleaner instead.
+COMMON_SRCS := $(filter-out $(INSTALLER_COMMON)/webkit_cleaner.c,$(INSTALLER_COMMON_SRCS))
+SRCS := src/main.c src/http_server.c src/http_policy.c src/webkit_cleaner.c $(COMMON_SRCS)
 ELF := installer.elf
 
 # One version per make invocation, including dirty-tree builds.
@@ -56,6 +59,8 @@ print-version:
 
 test:
 	$(PYTHON) tools/test_modular_build.py
+	$(PYTHON) tools/test_http_policy.py
+	$(PYTHON) tools/test_webkit_cleaner.py
 	node tools/test_elfldr_check.js
 	node tools/test_autoload_payload.js
 	node tools/test_installer.js
@@ -100,7 +105,7 @@ registry: version page $(INSTALLER_LOGO)
 	@echo "$(BUILD_VERSION)" > $(STAGE)/VERSION
 	$(PYTHON) tools/gen_file_registry.py $(STAGE) $(word 1,$(REGISTRY)) $(word 2,$(REGISTRY))
 
-$(ELF): registry icons $(SRCS) $(wildcard include/*.h) $(INSTALLER_COMMON_HEADERS)
+$(ELF): registry icons $(SRCS) $(wildcard include/*.h) $(wildcard src/*.h) $(INSTALLER_COMMON_HEADERS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(SRCS) include/file_registry.c $(LIBS)
 	$(STRIP) $@
 

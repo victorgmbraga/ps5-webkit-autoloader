@@ -12,18 +12,17 @@
 
 #include "wkali.h"
 #include "http_server.h"
+#include "http_policy.h"
 #include "file_registry.h"
 #include "inflate.h"
 #include "app_installer.h"
 #include "webkit_cleaner.h"
 #include "simulate_corrupt.h"
 
-/* CORS is intentionally `*`: the installer page is also served from the PC
- * host (manuals.playstation.net over HTTPS), which cross-origin XHRs this
- * on-console server (http://127.0.0.1:18181) for /version and
- * /install. The server binds 127.0.0.1 only and lives for seconds.
- * Do not restrict unless that flow changes. */
-#define CORS_ORIGIN "*"
+/* Cross-origin access is limited to the two origins that actually drive the
+ * installer (the PS5 loopback page and the PC User's Guide host). Action
+ * routes also require POST plus X-WKALI-Request; a random website cannot set
+ * that header without a successful CORS preflight. */
 
 /* Shared flag — set to 0 by a successful /install or /exit, read by the main loop.
  * atomic so the store in a connection thread is visible to the main loop. */
@@ -48,8 +47,22 @@ static int firmware_supported(struct MHD_Connection *conn) {
     return fw >= 3.00f && fw <= 13.60f;
 }
 
-static void add_cors_headers(struct MHD_Response *resp) {
-    MHD_add_response_header(resp, "Access-Control-Allow-Origin", CORS_ORIGIN);
+static const char *request_origin(struct MHD_Connection *conn) {
+    return MHD_lookup_connection_value(conn, MHD_HEADER_KIND, "Origin");
+}
+
+static void add_cors_headers(struct MHD_Response *resp, const char *origin) {
+    if (origin != NULL && origin[0] != '\0' &&
+        wkal_origin_allowed(origin)) {
+        MHD_add_response_header(resp, "Access-Control-Allow-Origin", origin);
+        MHD_add_response_header(resp, "Vary", "Origin");
+    }
+}
+
+static int action_route(const char *url) {
+    return strcmp(url, ROUTE_INSTALL) == 0 ||
+           strcmp(url, ROUTE_EXIT) == 0 ||
+           strcmp(url, ROUTE_CLEAR_WEBKIT_DATA) == 0;
 }
 
 static const FileEntry *registry_lookup(const char *url) {
@@ -66,16 +79,36 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
     (void)cls;
     (void)version;
     (void)upload_data;
-    (void)upload_data_size;
+
+    const char *origin = request_origin(conn);
+    const char *requested =
+        MHD_lookup_connection_value(conn, MHD_HEADER_KIND, "X-WKALI-Request");
+
     /* Handle CORS Preflight (OPTIONS) */
     if (strcmp(method, "OPTIONS") == 0) {
+        if (origin != NULL && origin[0] != '\0' &&
+            !wkal_origin_allowed(origin)) {
+            const char *denied = "Forbidden\n";
+            struct MHD_Response *resp = MHD_create_response_from_buffer(
+                strlen(denied), (void *)denied, MHD_RESPMEM_PERSISTENT);
+            if (resp == NULL)
+                return MHD_NO;
+            MHD_add_response_header(resp, "Content-Type", "text/plain");
+            enum MHD_Result ret =
+                MHD_queue_response(conn, MHD_HTTP_FORBIDDEN, resp);
+            MHD_destroy_response(resp);
+            return ret;
+        }
+
         struct MHD_Response *resp =
             MHD_create_response_from_buffer(0, NULL, MHD_RESPMEM_PERSISTENT);
-        add_cors_headers(resp);
+        if (resp == NULL)
+            return MHD_NO;
+        add_cors_headers(resp, origin);
         MHD_add_response_header(resp, "Access-Control-Allow-Methods",
-                                "GET, OPTIONS");
+                                "GET, POST, OPTIONS");
         MHD_add_response_header(resp, "Access-Control-Allow-Headers",
-                                "Content-Type");
+                                "Content-Type, X-WKALI-Request");
         enum MHD_Result ret = MHD_queue_response(conn, MHD_HTTP_OK, resp);
         MHD_destroy_response(resp);
         return ret;
@@ -84,6 +117,13 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
     /* ── Initial call for a new request ────────────────────── */
     if (*con_cls == NULL) {
         *con_cls = (void *)1;
+        return MHD_YES;
+    }
+
+    /* Consume any request body before dispatching. Action routes never need
+     * one; this keeps MHD from repeatedly calling the handler for a body. */
+    if (upload_data_size != NULL && *upload_data_size != 0) {
+        *upload_data_size = 0;
         return MHD_YES;
     }
 
@@ -98,7 +138,21 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
     int cache_allowed = firmware_supported(conn);
     int entry_page = strcmp(url, ROUTE_INDEX) == 0 || strcmp(url, ROUTE_INDEX_HTML) == 0;
 
-    if (strcmp(url, ROUTE_INSTALL) == 0) {
+    if (action_route(url) && !wkal_action_allowed(method, origin, requested)) {
+        int wrong_method = method == NULL || strcmp(method, "POST") != 0;
+        const char *message = wrong_method ? "Method Not Allowed\n" : "Forbidden\n";
+        resp = MHD_create_response_from_buffer(strlen(message), (void *)message,
+                                               MHD_RESPMEM_PERSISTENT);
+        if (resp == NULL)
+            return MHD_NO;
+        MHD_add_response_header(resp, "Content-Type", "text/plain");
+        if (wrong_method) {
+            MHD_add_response_header(resp, "Allow", "POST");
+            http_status = MHD_HTTP_METHOD_NOT_ALLOWED;
+        } else {
+            http_status = MHD_HTTP_FORBIDDEN;
+        }
+    } else if (strcmp(url, ROUTE_INSTALL) == 0) {
         /* Called by the installer page once the AppCache is fully cached. The
          * homescreen app is only installed/updated now — never on startup —
          * so a shortcut is never created for a partial cache. On failure the
@@ -149,6 +203,10 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
             size_t copied = installer_wait_logs(&pos, logs, 16384);
             /* Append the new pos as an HTTP header so the client knows */
             resp = MHD_create_response_from_buffer(copied, (void *)logs, MHD_RESPMEM_MUST_FREE);
+            if (resp == NULL) {
+                free(logs);
+                return MHD_NO;
+            }
             char pos_hdr[64];
             snprintf(pos_hdr, sizeof(pos_hdr), "%zu", pos);
             MHD_add_response_header(resp, "X-Log-Pos", pos_hdr);
@@ -156,6 +214,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
         } else {
             const char *oom = "500 Internal Server Error\n";
             resp = MHD_create_response_from_buffer(strlen(oom), (void *)oom, MHD_RESPMEM_PERSISTENT);
+            http_status = MHD_HTTP_INTERNAL_SERVER_ERROR;
         }
     } else if (strcmp(url, ROUTE_CLEAR_WEBKIT_DATA) == 0) {
         int err = installer_clear_webkit_data();
@@ -199,7 +258,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
                                                            MHD_RESPMEM_PERSISTENT);
                     MHD_add_response_header(resp, "Content-Type", "text/plain");
                     http_status = MHD_HTTP_SERVICE_UNAVAILABLE;
-                    add_cors_headers(resp);
+                    add_cors_headers(resp, origin);
                     enum MHD_Result ret = MHD_queue_response(conn, http_status, resp);
                     MHD_destroy_response(resp);
                     return ret;
@@ -215,7 +274,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
                                                            MHD_RESPMEM_PERSISTENT);
                     MHD_add_response_header(resp, "Content-Type", "text/plain");
                     http_status = MHD_HTTP_INTERNAL_SERVER_ERROR;
-                    add_cors_headers(resp);
+                    add_cors_headers(resp, origin);
                     enum MHD_Result ret = MHD_queue_response(conn, http_status, resp);
                     MHD_destroy_response(resp);
                     return ret;
@@ -268,7 +327,7 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
     if (!resp)
         return MHD_NO;
 
-    add_cors_headers(resp);
+    add_cors_headers(resp, origin);
     enum MHD_Result ret = MHD_queue_response(conn, http_status, resp);
     MHD_destroy_response(resp);
 

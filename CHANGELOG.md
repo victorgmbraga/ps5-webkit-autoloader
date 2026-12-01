@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Security
+* Bind the installer HTTP server to `127.0.0.1` only and replace the `*` CORS
+  policy with an origin allow-list.
+* Require `POST` plus `X-WKALI-Request: 1` for `/install`, `/exit`, and
+  `/clear-webkit-data`.
+* Clear WebKit data without following symlinks or truncating long paths.
+
+### CI
+* Run the offline and native test suites on pushes, pull requests, and release
+  builds.
+
 ## [v0.8.4] - 2026-11-23
 
 ### Dependencies

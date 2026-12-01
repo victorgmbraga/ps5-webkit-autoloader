@@ -66,7 +66,8 @@ uses it only through 12.00. The former Lua translation layer is not packaged.
 
 ## Build
 
-The build stages the upstream remote-loader sources without patching them:
+The build stages the upstream remote-loader sources without modifying the
+submodule:
 
 - `make page`: verify/download dependencies, then stage remote-loader's Wobkot
   runtime, Poops compatibility assets, both exploit payloads, `autoloader.js`,
@@ -75,7 +76,10 @@ The build stages the upstream remote-loader sources without patching them:
   a compressed C registry and AppCache manifest; compile `installer.elf` with the
   PS5 SDK. Both installers compile remote-loader's `installer/common` sources;
   product-specific main loops and HTTP routing stay in their own repositories.
-  Docker provides the SDK and libmicrohttpd from remote-loader's Docker recipe.
+  The native build replaces the shared WebKit cleaner with
+  `src/webkit_cleaner.c`, which uses `lstat()` and never follows symlinks while
+  deleting browser data. Docker provides the SDK and libmicrohttpd from
+  remote-loader's Docker recipe.
 - `make host HOST_PAYLOAD=<installer.elf>`: build the modular setup page carrying
   that installer, then package it via remote-loader's `tools/build_host.py` into
   `webkit-autoloader-host.py`.
@@ -111,9 +115,12 @@ for offline pages, or the installer ELF for the PC setup host.
 
 ## Offline installation
 
-The installer serves on `127.0.0.1:18181` only. On all supported firmwares
-(3.00–13.60), caching begins immediately without manual selection prompts. The
-page displays AppCache download progress and calls `/install` once caching completes
+The installer serves on `127.0.0.1:18181` only. Action routes (`/install`,
+`/exit`, and `/clear-webkit-data`) require a `POST` with
+`X-WKALI-Request: 1`; CORS is limited to the loopback installer origin and the
+spoofed User's Guide origin. On all supported firmwares (3.00–13.60), caching
+begins immediately without manual selection prompts. The page displays AppCache
+download progress and calls `/install` once caching completes
 (`cached`, `noupdate`, or `updateready`). The unified autoloader page (`index.html`)
 is cached. The installer validates the version marker before creating the homescreen
 shortcut. Cache errors leave the installer running and offer a user-confirmed
@@ -147,8 +154,11 @@ and updates with two app configurations, embedded resources, service errors,
 notifications, browser launch, foreground-user cleanup, long-log truncation and
 raw DEFLATE. Native ELF compilation still uses the PS5 SDK.
 
-`make test` runs five offline suites. `tools/test_modular_build.py` verifies a clean
+`make test` runs seven offline suites. `tools/test_modular_build.py` verifies a clean
 Wobkot staging tree with Poops' isolated compatibility assets and no Lua runtime.
+`tools/test_http_policy.py` checks the loopback server's origin allow-list and
+POST-only action gate, and `tools/test_webkit_cleaner.py` checks that the native
+cleaner does not follow symlinks or truncate long paths.
 `tools/test_elfldr_check.js` verifies
 the loopback probe and queue-stop behavior. `tools/test_autoload_payload.js` covers
 the final payload: ELF staging, hand-off to elfldr, short socket writes, and cleanup.

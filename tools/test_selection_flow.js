@@ -32,6 +32,7 @@ function loadPage(options) {
   const saved = new Map(Object.entries(options.seed || {}));
   const listeners = {};
   const requests = [];
+  const requestOptions = [];
   const logRequests = [];
   let swaps = 0;
   let target;
@@ -55,8 +56,9 @@ function loadPage(options) {
     },
     location: { search: options.search || '', pathname: '/', replace: p => { target = p; } },
     confirm: () => !!options.confirm, setTimeout: () => {},
-    fetch: async (path) => {
+    fetch: async (path, init) => {
       requests.push(path);
+      requestOptions.push(init || {});
       if (path.endsWith('__complete__')) return { text: async () => options.incomplete ? 'wrong' : 'test-version' };
       return { ok: !options.requestFails };
     },
@@ -70,10 +72,19 @@ function loadPage(options) {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);
-  return { nodes, listeners, saved, requests, logRequests, swaps: () => swaps, target: () => target };
+  return { nodes, listeners, saved, requests, requestOptions, logRequests, swaps: () => swaps, target: () => target };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+function assertAction(test, path) {
+  const index = test.requests.indexOf(path);
+  assert(index >= 0, 'expected request ' + path);
+  const init = test.requestOptions[index] || {};
+  assert.equal(init.method, 'POST', path + ' must use POST');
+  assert.equal(init.headers && init.headers['X-WKALI-Request'], '1',
+    path + ' must carry the action marker');
+}
 
 /* ---- pointer page: frontend/pointer/index.html ----------------------------- */
 
@@ -139,6 +150,7 @@ function testSelectExploit(options) {
     assert.match(dead.nodes.status.textContent, /Unsupported/);
     assert.equal(Object.keys(dead.listeners).length, 0, deadFw + ': unsupported firmware must not cache');
     assert(dead.requests.includes('/exit'), 'unsupported firmware must request /exit to stop the installer daemon');
+    assertAction(dead, '/exit');
   }
 
   // 3. Cache completion finishes the installation and requests /install.
@@ -148,6 +160,7 @@ function testSelectExploit(options) {
     await flush();
     assert.deepEqual(page.requests, ['/app/test-version/__complete__', '/install'],
       event + ': should install once the cache completes');
+    assertAction(page, '/install');
     assert.match(page.nodes.status.textContent, /Installed/);
   }
 
