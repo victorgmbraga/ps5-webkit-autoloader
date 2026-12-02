@@ -1,12 +1,9 @@
 // The autoloader builds a single standalone index.html page carrying
-// payloads/autoloader.js as a unified orchestrator. At runtime:
-//   1. On the PC host page it probes 127.0.0.1:9021 for the stock ELF loader;
-//      the homescreen page has no installer args and skips this.
-//   2. It probes if the process is already jailbroken (uid 0).
-//   3. If exploitation is needed, it selects Wobkot Relapse.
-//   4. It dynamically executes the selected exploit via api.executePayload().
-//   5. Homescreen: the embedded kstuff launcher is already running. PC host:
-//      it executes autoload.js to stream the installer ELF to elfldr.
+// payloads/autoloader.js as the homescreen orchestrator. At runtime:
+//   1. It probes if the process is already jailbroken (uid 0).
+//   2. If exploitation is needed, it selects Wobkot Relapse.
+//   3. It dynamically executes the selected exploit via api.executePayload().
+//   4. The embedded kstuff launcher is already running; no socket is opened.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -222,26 +219,13 @@ function testSelectExploit(options) {
   function makeMockApi(options = {}) {
     const executed = [];
     const logs = [];
-    const memory = new Map();
-    let next = 0x20000000;
-    function pointer(low) {
-      return { low: low >>> 0, hi: 0, add32(n) { return pointer(this.low + n); } };
-    }
     return {
       executed,
       logs,
-      args: options.args || ['custom.elf'],
       log: async (msg, type) => { logs.push({ msg, type }); },
-      p: {
-        malloc: size => { const p = pointer(next); next += size; return p; },
-        write1: (p, v) => { memory.set(p.low, v); },
-      },
       chain: {
-        syscall: async (nr, ...args) => {
-          if (nr === 0x61) return pointer(10); // socket fd 10
-          if (nr === 0x62) return pointer(options.elfldrRunning ? 0 : -1); // connect 9021
-          if (nr === 6) return pointer(0); // close
-          if (nr === 24) return pointer(options.jailbroken ? 0 : 1000); // getuid
+        syscall: async (nr) => {
+          if (nr === 24) return { low: options.jailbroken ? 0 : 1000, hi: 0 };
           throw new Error('Unexpected syscall: ' + nr);
         },
       },
@@ -252,68 +236,23 @@ function testSelectExploit(options) {
     };
   }
 
-  // Flow A: ELF loader already running on 9021 -> skips exploit and autoload
+  // Flow A: Process is already root / jailbroken -> skips the exploit.
   {
-    const api = makeMockApi({ elfldrRunning: true });
+    const api = makeMockApi({ jailbroken: true });
     const run = await runner(api);
     if (typeof run === 'function') await run(api);
-    assert.equal(api.executed.length, 0, 'Must not execute any sub-payload if elfldr is running');
-    assert(api.logs.some(l => l.msg.includes('ELF loader is already active')));
-  }
-
-  // Flow B: Process is already root / jailbroken -> skips exploit and payload
-  {
-    const api = makeMockApi({ elfldrRunning: false, jailbroken: true, args: [] });
-    const run = await runner(api);
-    if (typeof run === 'function') await run(api);
-    assert.equal(api.executed.length, 0, 'Must not execute any sub-payload if already jailbroken');
+    assert.equal(api.executed.length, 0, 'Must not execute any payload if already jailbroken');
     assert(api.logs.some(l => l.msg.includes('Process is already jailbroken')));
   }
 
-  // Flow C: PC-host installer mode -> executes the selected exploit, then autoload.js.
+  // Flow B: homescreen page -> one Relapse execution, no socket or autoload.
   for (const selection of [
-    { fw: '11.00', onLine: true, exploit: /relapse\.js/ },
-    { fw: '11.00', onLine: false, exploit: /relapse\.js/ },
-    { fw: '9.05', onLine: true, exploit: /relapse\.js/ },
-    { fw: '9.05', onLine: false, exploit: /relapse\.js/ },
+    { fw: '11.00', onLine: true },
+    { fw: '11.00', onLine: false },
+    { fw: '9.05', onLine: true },
+    { fw: '9.05', onLine: false },
   ]) {
-    const api = makeMockApi({ elfldrRunning: false, jailbroken: false });
-    // Mock global fetch for embedded files
-    const origFetch = globalThis.fetch;
-    globalThis.fetch = async (url) => ({
-      ok: true,
-      text: async () => '// code for ' + url,
-    });
-    const oldUA = globalThis.navigator;
-    const oldLocation = globalThis.location;
-    try {
-      Object.defineProperty(globalThis, 'navigator', {
-        value: { userAgent: 'PlayStation 5/' + selection.fw, onLine: selection.onLine },
-        configurable: true,
-      });
-      globalThis.location = { search: '' };
-      const run = await runner(api);
-      if (typeof run === 'function') await run(api);
-      assert.equal(api.executed.length, 2, 'Must execute exploit then autoload.js');
-      assert.match(api.executed[0].code, selection.exploit);
-      assert.deepEqual(api.executed[0].payloadArgs, []);
-      assert.match(api.executed[1].code, /code for .*?autoload\.js/);
-      assert.equal(api.executed[1].payloadArgs[0], 'custom.elf');
-    } finally {
-      globalThis.fetch = origFetch;
-      if (oldUA === undefined) delete globalThis.navigator;
-      else Object.defineProperty(globalThis, 'navigator', {
-        value: oldUA, configurable: true,
-      });
-      if (oldLocation === undefined) delete globalThis.location;
-      else globalThis.location = oldLocation;
-    }
-  }
-
-  // Flow D: homescreen page -> exploit only; the kstuff launcher is embedded
-  // and there is no installer/autoload.js handoff.
-  {
-    const api = makeMockApi({ elfldrRunning: false, jailbroken: false, args: [] });
+    const api = makeMockApi();
     const originalFetch = globalThis.fetch;
     const fetched = [];
     globalThis.fetch = async url => {
@@ -324,14 +263,15 @@ function testSelectExploit(options) {
     const oldLocation = globalThis.location;
     try {
       Object.defineProperty(globalThis, 'navigator', {
-        value: { userAgent: 'PlayStation 5/11.00', onLine: true },
+        value: { userAgent: 'PlayStation 5/' + selection.fw, onLine: selection.onLine },
         configurable: true,
       });
       globalThis.location = { search: '' };
       const run = await runner(api);
       if (typeof run === 'function') await run(api);
-      assert.equal(api.executed.length, 1, 'Homescreen mode must not execute autoload.js');
+      assert.equal(api.executed.length, 1, 'Homescreen mode must execute exactly one exploit');
       assert.match(api.executed[0].code, /relapse\.js/);
+      assert.deepEqual(api.executed[0].payloadArgs, []);
       assert(api.logs.some(l => l.msg.includes('kstuff-ng launcher embedded')));
       assert(!fetched.some(url => url.includes('autoload.js')),
         'Homescreen mode must not fetch autoload.js');
@@ -346,9 +286,9 @@ function testSelectExploit(options) {
     }
   }
 
-  // A failed kernel exploit must leave the installer handoff unexecuted.
+  // A failed kernel exploit must not run anything else.
   {
-    const api = makeMockApi({ elfldrRunning: false, jailbroken: false, exploitFails: true });
+    const api = makeMockApi({ exploitFails: true });
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async url => ({ ok: true, text: async () => '// code for ' + url });
     try {
@@ -389,5 +329,5 @@ function testSelectExploit(options) {
   }
 
   console.log('Selection flow passed: Wobkot Relapse dispatch, ' +
-    'embedded kstuff launcher, PC-host installer mode, and one modular index page.');
+    'embedded kstuff launcher, and one modular index page.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the modular Wobkot/Relapse build and staging tree."""
+"""Verify the modular Wobkot/Relapse homescreen staging tree."""
 
 import os
 import subprocess
@@ -20,11 +20,9 @@ with tempfile.TemporaryDirectory() as temporary:
     output = os.path.join(temporary, "page")
     os.makedirs(os.path.join(output, "payloads", "lua"))
     open(os.path.join(output, "payloads", "lua", "relapse.lua"), "wb").close()
-    elfldr = os.path.join(temporary, "elfldr.elf")
-    payload = os.path.join(temporary, "autoload.elf")
-    for path in (elfldr, payload):
-        with open(path, "wb") as stream:
-            stream.write(b"\x7fELFtest")
+    elfldr = os.path.join(temporary, "kstuff-launcher.elf")
+    with open(elfldr, "wb") as stream:
+        stream.write(b"\x7fELFtest")
 
     subprocess.run([
         sys.executable, os.path.join(ROOT, "tools", "build_modular_page.py"),
@@ -33,7 +31,7 @@ with tempfile.TemporaryDirectory() as temporary:
         "--version", "test",
         "--build-time", "test",
         "--elfldr-bin", elfldr,
-        "--payload-bin", payload,
+        "--elfldr-name", "kstuff-launcher.elf",
     ], cwd=ROOT, check=True)
 
     def present(relative):
@@ -46,14 +44,12 @@ with tempfile.TemporaryDirectory() as temporary:
     require(present("payloads/autoloader.js"), "selection orchestrator was not staged")
     require(present("payloads/relapse.js"), "Wobkot Relapse wrapper was not staged")
     require(not present("payloads/poops.js"), "retired Poops payload was staged")
-    require(present("payloads/autoload.js"), "final ELF handoff was not staged")
+    require(not present("payloads/autoload.js"), "PC-host autoload.js was staged")
     require(not present("payloads/lua/relapse.lua"), "stale Lua Relapse survived the clean build")
     require(not os.path.isdir(os.path.join(output, "offsets")), "retired Poops offsets were staged")
     for retired in ("firmware.js", "rop.js", "webkit.js", "main.js", "utils/rop_slave.js"):
         require(not present("src/" + retired), "retired runtime file was staged: " + retired)
-    elfloaders = [name for name in os.listdir(os.path.join(output, "shared"))
-                  if name.startswith("elfldr-ps5") and name.endswith(".elf")]
-    require(elfloaders == ["elfldr-ps5.elf"], "unexpected ELF loader set: " + repr(elfloaders))
+    require(not present("shared/README.md"), "shared README was staged in AppCache")
 
     with open(os.path.join(output, "index.html"), encoding="utf-8") as stream:
         html = stream.read()
@@ -67,25 +63,5 @@ with tempfile.TemporaryDirectory() as temporary:
     ]
     require(all(position >= 0 for position in order), "modular index is missing Wobkot or orchestrator")
     require(order == sorted(order), "Wobkot scripts or first payload are out of order")
-
-    # Homescreen mode: no target ELF; autoloader gets an empty args list.
-    output_no_payload = os.path.join(temporary, "page-no-payload")
-    subprocess.run([
-        sys.executable, os.path.join(ROOT, "tools", "build_modular_page.py"),
-        "--output-dir", output_no_payload,
-        "--loader-dir", LOADER,
-        "--version", "test",
-        "--build-time", "test",
-        "--elfldr-bin", elfldr,
-        "--elfldr-name", "kstuff-launcher.elf",
-    ], cwd=ROOT, check=True)
-    with open(os.path.join(output_no_payload, "index.html"), encoding="utf-8") as stream:
-        no_payload_html = stream.read()
-    require('args: []' in no_payload_html,
-            "homescreen page should have no target payload args")
-    require(not os.path.isfile(os.path.join(output_no_payload, "autoload.elf")),
-            "homescreen page must not stage a target payload ELF")
-    require(not os.path.isfile(os.path.join(output_no_payload, "payloads", "autoload.js")),
-            "homescreen page must not stage the PC-host autoload.js")
 
 print("Modular Wobkot + Relapse staging passed")

@@ -1,4 +1,4 @@
-# Native installer plus a standalone PC setup host.
+# Native installer for the offline homescreen app.
 PYTHON := python3
 LOADER ?= $(if $(wildcard third_party/ps5-webkit-remote-loader/installer/common/common.mk),third_party/ps5-webkit-remote-loader,../..)
 INSTALLER_COMMON := $(LOADER)/installer/common
@@ -28,23 +28,17 @@ BUILD_TITLE := $(shell $(PYTHON) tools/gen_version.py --title)
 endif
 
 # Modular homescreen page carrying autoloader.js and the embedded kstuff-ng
-# launcher. The PC host page carries the stock elfldr plus installer ELF for
-# the one-time setup flow.
-ELFLDR_TAG ?= $(shell git -C third_party/ps5-elfldr describe --tags --always 2>/dev/null || echo v0.27-b57d0e9)
-ELFLDR_VIRTUAL := shared/elfldr-ps5-$(ELFLDR_TAG).elf
+# launcher.
 KSTUFF_TAG ?= v1.00
 KSTUFF_BIN := build/deps/kstuff.elf
 KSTUFF_LAUNCHER := build/deps/kstuff-launcher.elf
 KSTUFF_LAUNCHER_NAME := kstuff-launcher.elf
 export KSTUFF_TAG
 APP_PAGE := build/autoloader/index.html
-HOST_PAGE := build/host/index.html
 STAGE := frontend/dist
 REGISTRY := include/file_registry.h include/file_registry.c
-ICONS := assets/icon0.png assets/icon.ico
+ICONS := assets/icon0.png
 INSTALLER_LOGO := frontend/installer-page/logo.svg
-HOST_PAYLOAD ?= $(ELF)
-HOST_PAYLOAD_VIRTUAL ?= $(if $(filter-out installer.elf,$(notdir $(HOST_PAYLOAD))),$(notdir $(HOST_PAYLOAD)),webkit-autoloader-installer_v$(BUILD_VERSION).elf)
 
 # Optional cache-repair hardware test builds; use make clean all when changing.
 SIMULATE ?= 0
@@ -64,7 +58,6 @@ test:
 	$(PYTHON) tools/test_modular_build.py
 	$(PYTHON) tools/test_http_policy.py
 	$(PYTHON) tools/test_webkit_cleaner.py
-	node tools/test_autoload_payload.js
 	node tools/test_installer.js
 	node tools/test_selection_flow.js
 
@@ -75,8 +68,6 @@ test-native:
 icons: $(ICONS) $(INSTALLER_LOGO)
 assets/icon0.png: assets/icon.svg tools/gen_icons.py
 	$(PYTHON) tools/gen_icons.py
-assets/icon.ico: assets/icon0.png
-	@test -f $@ || $(PYTHON) tools/gen_icons.py
 
 $(INSTALLER_LOGO): assets/icon.svg
 	cp $< $@
@@ -115,27 +106,11 @@ $(ELF): registry icons $(SRCS) $(wildcard include/*.h) $(wildcard src/*.h) $(INS
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(SRCS) include/file_registry.c $(LIBS)
 	$(STRIP) $@
 
-# The setup host embeds the modular autoloader and installer ELF for PC serving.
-host: $(HOST_PAYLOAD) payload-deps assets/icon.ico
-	@mkdir -p build/host
-	$(PYTHON) tools/build_modular_page.py \
-	    --output-dir build/host \
-	    --loader-dir $(LOADER) \
-	    --title "$(BUILD_TITLE)" \
-	    --version $(BUILD_VERSION) \
-	    --elfldr-name $(notdir $(ELFLDR_VIRTUAL)) \
-	    --elfldr-bin build/deps/elfldr.elf \
-	    --payload-name $(HOST_PAYLOAD_VIRTUAL) \
-	    --payload-bin $(HOST_PAYLOAD)
-	$(PYTHON) $(LOADER)/tools/build_host.py \
-	    --dir build/host \
-	    --version $(BUILD_VERSION) --name "PS5 WEBKIT AUTOLOADER" --output webkit-autoloader-host.py
-
 dev: page
 	$(PYTHON) -m http.server 8123 --bind 127.0.0.1 --directory build/autoloader
 
 clean:
-	rm -rf $(STAGE) build/autoloader build/host
-	rm -f $(ELF) $(REGISTRY) include/wkali_version.h webkit-autoloader-host.py $(KSTUFF_LAUNCHER)
+	rm -rf $(STAGE) build/autoloader
+	rm -f $(ELF) $(REGISTRY) include/wkali_version.h $(KSTUFF_LAUNCHER)
 
-.PHONY: all version print-version test test-native icons payload-deps page registry host dev clean
+.PHONY: all version print-version test test-native icons payload-deps page registry dev clean

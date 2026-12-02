@@ -18,7 +18,7 @@ WebKit exploits are usually loaded by pointing your PS5's DNS at some server hos
 
 This autoloader does it differently:
 
-- **Fully offline, no third-party DNS.** After a one-time install from your PC, everything is served straight from your PS5. There's nothing external to go down or change behind your back.
+- **Fully offline, no third-party DNS.** After a one-time install, everything is served straight from your PS5. There's nothing external to go down or change behind your back.
 - **One-time setup, then a homescreen shortcut.** Once it's installed, you don't need a PC or the internet — just launch "WebKit Autoloader" from the homescreen and you're done.
 - **kstuff-ng starts automatically.** The exploit embeds a one-shot launcher; no ELF is sent over a payload socket. After the chain runs, kstuff-ng is already running in its own process.
 
@@ -27,29 +27,16 @@ This autoloader does it differently:
 
 ## Setup Instructions
 
-There are two ways to set up the autoloader, depending on whether you're already jailbroken.
-
-### Already jailbroken? Just load the installer ELF
+You need an existing jailbreak to send the installer ELF.
 
 1. Download `webkit-autoloader-installer_vX.Y.Z.elf` from the [Releases](https://github.com/itsPLK/ps5-webkit-autoloader/releases) page.
 2. Send it to your PS5 with your existing payload loader (for example `elfldr`).
-3. The installer opens the browser to cache the autoloader page, creates the **WebKit Autoloader** app on the homescreen, and exits.
-4. **Reboot once**, then launch **WebKit Autoloader** from the homescreen.
-
-### Not jailbroken yet
-
-If you aren't jailbroken yet, you'll need to host the exploit locally on your PC for the initial setup:
-
-1. Download `webkit-autoloader-host.py` (or the `.exe`) from the [Releases](https://github.com/itsPLK/ps5-webkit-autoloader/releases) and run it on a PC on your network.
-2. On your PS5, set your network's DNS server to your PC's IP address.
-3. Open the **User's Guide** from Settings to run the installer, which adds the **WebKit Autoloader** app to your homescreen.
+3. The installer opens the browser to cache the homescreen page, creates the **WebKit Autoloader** app, and exits.
 4. **Reboot once**, then launch **WebKit Autoloader** from the homescreen.
 
 ## How to Use
 
-After the one-time install, just launch **WebKit Autoloader** from the homescreen. It runs the WebKit exploit and starts **kstuff-ng** automatically; there is no payload configuration.
-
-The PC host setup page still uses the existing one-time installer flow. The runtime homescreen page does not open a payload socket.
+After the one-time install, just launch **WebKit Autoloader** from the homescreen. It runs the WebKit exploit and starts **kstuff-ng** automatically; there is no payload configuration and no runtime payload socket.
 
 ## Additional Info
 
@@ -73,12 +60,11 @@ The build pins the kstuff-ng v1.00 release asset and verifies its SHA-256 before
 
 If you want to create or test your own WebKit payloads, check out [ps5-webkit-remote-loader](https://github.com/itsPLK/ps5-webkit-remote-loader), which this project is based on. It lets you send and run JavaScript payloads directly over the network on port 9027.
 
-Build both release artifacts with `./build_release.sh` (Docker required). The modular
+Build the installer with `./build_release.sh` (Docker required). The modular
 page uses remote-loader's vendored Wobkot userland with Relapse.
-`autoloader.js` owns exploit selection. On the homescreen page it hands off to
-the embedded `kstuff-launcher.elf`; `kexp` loads that launcher, which spawns
-kstuff-ng in a fresh process without opening port 9021. The separate PC host
-page still uses the stock elfldr plus installer ELF for the one-time setup.
+`autoloader.js` owns exploit selection. It hands off to the embedded
+`kstuff-launcher.elf`; `kexp` loads that launcher, which spawns kstuff-ng in a
+fresh process without opening port 9021.
 `make page` compiles the launcher and therefore needs the PS5 SDK; `make all`
 runs it inside Docker. Run `make test` for the offline checks and `make dev` for
 a local preview. See [ARCHITECTURE.md](ARCHITECTURE.md).

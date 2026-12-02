@@ -7,13 +7,11 @@ served normally via HTTP or cached individually via AppCache:
   - style.css, app.js
   - src/ (runtime scripts from remote-loader)
   - vendor/wobkot/ (Wobkot firmware implementation and deferred kernel scripts)
-  - shared/ (kstuff launcher, or stock elfldr plus installer for the PC host)
-  - payloads/ (autoloader orchestrator, Wobkot Relapse, autoload.js)
-  - optional installer ELF for the PC host setup page
+  - shared/ (embedded kstuff launcher)
+  - payloads/ (autoloader orchestrator, Wobkot Relapse)
 """
 
 import argparse
-import json
 import os
 import shutil
 import sys
@@ -59,8 +57,6 @@ def main():
     parser.add_argument("--build-time", default=None, help="Build time string")
     parser.add_argument("--elfldr-name", default="elfldr-ps5.elf", help="Virtual name for elfldr in shared/")
     parser.add_argument("--elfldr-bin", default=None, help="Path to elfldr ELF binary")
-    parser.add_argument("--payload-name", default="autoload.elf", help="Virtual name for target payload ELF")
-    parser.add_argument("--payload-bin", default=None, help="Path to target payload ELF binary")
     args = parser.parse_args()
 
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -118,18 +114,9 @@ def main():
                 os.unlink(os.path.join(output_dir, "shared", name))
         shutil.copy2(args.elfldr_bin, os.path.join(output_dir, "shared", args.elfldr_name))
 
-    if args.payload_bin:
-        if not os.path.exists(args.payload_bin):
-            raise SystemExit(f"payload ELF not found: {args.payload_bin}")
-        shutil.copy2(args.payload_bin, os.path.join(output_dir, args.payload_name))
-    payload_args = [args.payload_name] if args.payload_bin else []
-
     # 4. Copy payloads
     relapse_src = os.path.join(loader_dir, "payloads", "relapse.js")
     shutil.copy2(relapse_src, os.path.join(output_dir, "payloads", "relapse.js"))
-    if args.payload_bin:
-        shutil.copy2(os.path.join(repo_root, "payloads", "autoload.js"),
-                     os.path.join(output_dir, "payloads", "autoload.js"))
     shutil.copy2(os.path.join(repo_root, "payloads", "autoloader.js"),
                  os.path.join(output_dir, "payloads", "autoloader.js"))
 
@@ -145,7 +132,6 @@ def main():
     html = html.replace("[[VERSION_PLACEHOLDER]]", version)
     html = html.replace("[[BUILD_TIME_PLACEHOLDER]]", build_time)
     html = html.replace("[[ELFLDR_FILENAME]]", args.elfldr_name)
-    html = html.replace("[[AUTOLOADER_ARGS]]", json.dumps(payload_args))
 
     with open(os.path.join(output_dir, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
@@ -153,10 +139,7 @@ def main():
     print(f"Staged modular autoloader into {output_dir}")
     print(f"  entry:       index.html ({len(html)} bytes)")
     print(f"  elfldr:      shared/{args.elfldr_name}")
-    if payload_args:
-        print(f"  payload ELF: {payload_args[0]}")
-    else:
-        print("  payload ELF: none (launcher is embedded)")
+    print("  payload ELF: none (launcher is embedded)")
     return 0
 
 

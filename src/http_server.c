@@ -19,10 +19,9 @@
 #include "webkit_cleaner.h"
 #include "simulate_corrupt.h"
 
-/* Cross-origin access is limited to the two origins that actually drive the
- * installer (the PS5 loopback page and the PC User's Guide host). Action
- * routes also require POST plus X-WKALI-Request; a random website cannot set
- * that header without a successful CORS preflight. */
+/* Cross-origin access is limited to the loopback installer page. Action routes
+ * also require POST plus X-WKALI-Request; a random website cannot set that
+ * header without a successful CORS preflight. */
 
 /* Shared flag — set to 0 by a successful /install or /exit, read by the main loop.
  * atomic so the store in a connection thread is visible to the main loop. */

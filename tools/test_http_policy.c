@@ -7,7 +7,7 @@ int main(void) {
     assert(wkal_origin_allowed(NULL));
     assert(wkal_origin_allowed(""));
     assert(wkal_origin_allowed("http://127.0.0.1:18181"));
-    assert(wkal_origin_allowed("https://manuals.playstation.net"));
+    assert(!wkal_origin_allowed("https://manuals.playstation.net"));
     assert(!wkal_origin_allowed("https://example.com"));
     assert(!wkal_origin_allowed("http://127.0.0.1:18181.evil"));
 

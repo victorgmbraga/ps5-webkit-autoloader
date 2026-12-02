@@ -14,8 +14,7 @@ modular page, without an iframe or generated-code patches.
 
 `tools/build_modular_page.py` stages the modular frontend directory (`index.html`,
 `style.css`, `app.js`, `src/`, `vendor/wobkot/`, `offsets/`, `shared/`, and
-`payloads/`). The homescreen build embeds `kstuff-launcher.elf` in `shared/`; the
-PC host build embeds the stock elfldr plus the installer ELF.
+`payloads/`). The homescreen build embeds `kstuff-launcher.elf` in `shared/`.
 The entry page (`index.html`) is lightweight (~1.3 KB), while all scripts, Wobkot
 firmware data, and binaries are pre-cached individually via HTML5 AppCache
 (`cache.appcache`) and requested via standard relative URLs. This keeps the
@@ -24,23 +23,17 @@ crashes on the PS5.
 
 The homescreen page runs `payloads/autoloader.js` as its selection orchestrator:
 
-1. If the page was given an installer ELF name in `api.args` (the PC host setup
-   page), it probes `127.0.0.1:9021` for a stock elfldr. Homescreen pages have no
-   args and skip this legacy probe.
-2. `isJailbroken(api)` probes if the process already has root privileges (`uid 0`
+1. `isJailbroken(api)` probes if the process already has root privileges (`uid 0`
    via `syscall(24)`). If already jailbroken, it skips the kernel exploit.
-3. If exploitation is needed, `selectExploit(api)` always selects Wobkot Relapse
+2. If exploitation is needed, `selectExploit(api)` always selects Wobkot Relapse
    for the supported firmware range.
-4. The orchestrator pre-fetches the chosen exploit code. In the PC host setup
-   mode it also pre-fetches `payloads/autoload.js` and the installer ELF.
-5. The orchestrator executes the chosen exploit via `await api.executePayload(exploitCode)`.
+3. The orchestrator pre-fetches the Relapse code.
+4. The orchestrator executes Relapse via `await api.executePayload(exploitCode)`.
    Wobkot's userland and on-screen logging are shared. The exploit's kexp stage
    loads the ELF configured as `ELFLDR_ELF` and runs its entry in a fresh process.
-6. On the homescreen page `ELFLDR_ELF` is `shared/kstuff-launcher.elf`. Its
-   bootstrap embeds kstuff-ng and calls `elfldr_spawn()` to start it as a separate
-   process, then returns. There is no listener and the orchestrator stops after the
-   exploit. On the PC host page `ELFLDR_ELF` is the stock elfldr, and
-   `autoload.js` streams the installer ELF to port 9021 as before.
+5. `ELFLDR_ELF` is `shared/kstuff-launcher.elf`. Its bootstrap embeds kstuff-ng and
+   calls `elfldr_spawn()` to start it as a separate process, then returns. There is
+   no listener and the orchestrator stops after the exploit.
 
 The launcher skips spawning when a `kstuff.elf` process already exists, so opening
 the homescreen app again does not start a duplicate instance.
@@ -82,46 +75,35 @@ submodule:
   `src/webkit_cleaner.c`, which uses `lstat()` and never follows symlinks while
   deleting browser data. Docker provides the SDK and libmicrohttpd from
   remote-loader's Docker recipe.
-- `make host HOST_PAYLOAD=<installer.elf>`: build the one-time PC setup page
-  carrying the stock elfldr and that installer, then package it via
-  remote-loader's `tools/build_host.py` into `webkit-autoloader-host.py`.
-  Use a versioned ELF path outside the native `installer.elf` target when building
-  the host on a machine without the SDK.
 - `make dev`: serve the generated page on localhost:8123.
 - `make clean`: remove generated pages, registry and unversioned artifacts; retain
   verified downloads in `build/deps/` for offline rebuilds.
 
 `frontend/autoloader/style.css` and `app.js` provide the log panel, progress bar,
-and status footer on the autoloader page and the PC setup page. The script moves the existing console into the panel and observes
+and status footer on the autoloader page. The script moves the existing console into the panel and observes
 its log lines for progress; it never wraps the exploit or replaces its APIs.
 Completion waits for the queue summary. An existing stock elfldr is shown as
-already running on the PC host setup page, and failures stay visible in the log.
-The page template supplies the footer's version and build time. No external web
+failures stay visible in the log. The page template supplies the footer's version and build time. No external web
 resources are required after the AppCache installation completes.
 
-`tools/download_deps.sh` downloads the pinned itsPLK elfldr (PC host setup) and
-EchoStretch/kstuff-ng v1.00 (homescreen runtime) release assets, caching verified
-digest sidecars. kexp is the binary bundled by remote-loader. Initialize
+`tools/download_deps.sh` downloads the pinned EchoStretch/kstuff-ng v1.00 release
+asset, caching a verified digest sidecar. kexp is the binary bundled by remote-loader. Initialize
 submodules recursively because remote-loader pins Wobkot as its own submodule:
 
 ```sh
 git submodule update --init --recursive
 ```
 
-`build_release.sh` pins `BUILD_VERSION` once across Docker, HTML/cache generation,
-and PC host packaging, then writes versioned ELF/Python artifacts. GitHub Actions
-also packages the Python host as a Windows executable.
+`build_release.sh` pins `BUILD_VERSION` once across Docker and HTML/cache
+generation, then writes the versioned installer ELF.
 
-The homescreen AppCache tree contains `kstuff-launcher.elf` (with kstuff-ng
-embedded); the separate PC setup host tree contains the stock elfldr and the
-installer ELF.
+The AppCache tree contains `kstuff-launcher.elf` with kstuff-ng embedded.
 
 ## Offline installation
 
 The installer serves on `127.0.0.1:18181` only. Action routes (`/install`,
 `/exit`, and `/clear-webkit-data`) require a `POST` with
-`X-WKALI-Request: 1`; CORS is limited to the loopback installer origin and the
-spoofed User's Guide origin. On all supported firmwares (3.00–13.60), caching
+`X-WKALI-Request: 1`; CORS is limited to the loopback installer origin. On all supported firmwares (3.00–13.60), caching
 begins immediately without manual selection prompts. The page displays AppCache
 download progress and calls `/install` once caching completes
 (`cached`, `noupdate`, or `updateready`). The homescreen page (`index.html`)
@@ -157,22 +139,17 @@ and updates with two app configurations, embedded resources, service errors,
 notifications, browser launch, foreground-user cleanup, long-log truncation and
 raw DEFLATE. Native ELF compilation still uses the PS5 SDK.
 
-`make test` runs six offline suites. `tools/test_modular_build.py` verifies a clean
+`make test` runs five offline suites. `tools/test_modular_build.py` verifies a clean
 Wobkot/Relapse staging tree with no Poops or Lua runtime.
 `tools/test_http_policy.py` checks the loopback server's origin allow-list and
 POST-only action gate, and `tools/test_webkit_cleaner.py` checks that the native
 cleaner does not follow symlinks or truncate long paths.
-`tools/test_autoload_payload.js` covers
-the PC-host installer handoff: ELF staging, elfldr socket writes, short writes,
-and cleanup.
 `tools/test_installer.js` checks the installer's cache events, the marker gate,
 immediate automatic caching on bare load, error handling, repair confirmation and
 pointer redirection.
 `tools/test_selection_flow.js` checks that automatic caching begins across all
 supported firmwares, that unsupported firmwares are gated and rejected, that the
-pointer routes to `index.html`, that `selectExploit()` follows the firmware/network
-policy, that the homescreen page stops after the exploit, that the PC-host
-installer mode still runs `autoload.js` after an exploit, and that the modular
+pointer routes to `index.html`, that `selectExploit()` always chooses Wobkot Relapse, that the homescreen page stops after the exploit, and that the modular
 Wobkot files are staged and cached. `SIMULATE=1|2` builds and
 `tools/build_cache_corruption_test_elfs.sh` cover failed-cache repair.
 

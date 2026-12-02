@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# Download the pinned stock elfldr (PC host setup) and kstuff-ng (homescreen
-# runtime) release assets. Assets and verified digest sidecars are cached under
-# build/deps/.
+# Download the pinned kstuff-ng runtime asset. The verified digest sidecar is
+# cached under build/deps/.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
-# Stock elfldr used only by the one-time PC host setup path.
-ELFLDR_SUBMODULE="$ROOT/third_party/ps5-elfldr"
-ELFLDR_REPO="itsPLK/ps5-elfldr"
-ELFLDR_DEST="$ROOT/build/deps/elfldr.elf"
 
 # kstuff-ng is embedded into the homescreen launcher by build_kstuff_launcher.sh.
 KSTUFF_REPO="EchoStretch/kstuff-ng"
@@ -133,13 +127,4 @@ print(f"{os.path.basename(dest)} ready ({tag}): {dest}")
 PY
 }
 
-if [ ! -e "$ELFLDR_SUBMODULE/.git" ]; then
-    echo "Error: ps5-elfldr submodule is not initialised."
-    echo "Run: git submodule update --init"
-    exit 1
-fi
-
-ELFLDR_TAG="${ELFLDR_TAG:-$(git -C "$ELFLDR_SUBMODULE" describe --tags --always 2>/dev/null || echo v0.27-b57d0e9)}"
-
-download_release "$ELFLDR_REPO" "$ELFLDR_TAG" "$ELFLDR_DEST"
 download_release "$KSTUFF_REPO" "$KSTUFF_TAG" "$KSTUFF_DEST"
