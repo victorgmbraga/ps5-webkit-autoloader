@@ -52,7 +52,6 @@ def main():
     parser = argparse.ArgumentParser(description="Build modular PS5 WebKit autoloader directory")
     parser.add_argument("--output-dir", required=True, help="Destination directory (e.g. build/autoloader)")
     parser.add_argument("--loader-dir", required=True, help="Path to ps5-webkit-remote-loader")
-    parser.add_argument("--title", default=None, help="Page title")
     parser.add_argument("--version", default=None, help="Full version string")
     parser.add_argument("--build-time", default=None, help="Build time string")
     parser.add_argument("--elfldr-name", default="elfldr-ps5.elf", help="Virtual name for elfldr in shared/")

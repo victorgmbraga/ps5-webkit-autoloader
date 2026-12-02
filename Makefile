@@ -3,7 +3,7 @@ PYTHON := python3
 LOADER ?= $(if $(wildcard third_party/ps5-webkit-remote-loader/installer/common/common.mk),third_party/ps5-webkit-remote-loader,../..)
 INSTALLER_COMMON := $(LOADER)/installer/common
 include $(INSTALLER_COMMON)/common.mk
-SDK := /opt/ps5-payload-sdk
+SDK ?= $(or $(PS5_PAYLOAD_SDK),/opt/ps5-payload-sdk)
 CC := $(SDK)/bin/prospero-clang
 STRIP := $(SDK)/bin/prospero-strip
 TARGET := $(SDK)/target
@@ -22,10 +22,6 @@ ifndef BUILD_VERSION
 BUILD_VERSION := $(shell $(PYTHON) tools/gen_version.py --print)
 endif
 export BUILD_VERSION
-
-ifndef BUILD_TITLE
-BUILD_TITLE := $(shell $(PYTHON) tools/gen_version.py --title)
-endif
 
 # Modular homescreen page carrying autoloader.js and the embedded kstuff-ng
 # launcher.
@@ -89,7 +85,6 @@ page: $(KSTUFF_LAUNCHER)
 	$(PYTHON) tools/build_modular_page.py \
 	    --output-dir build/autoloader \
 	    --loader-dir $(LOADER) \
-	    --title "$(BUILD_TITLE)" \
 	    --version $(BUILD_VERSION) \
 	    --elfldr-name $(KSTUFF_LAUNCHER_NAME) \
 	    --elfldr-bin $(KSTUFF_LAUNCHER)

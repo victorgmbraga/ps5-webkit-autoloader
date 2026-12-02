@@ -32,8 +32,8 @@
     (config.version ? ' v' + config.version : '') + ' by PLK' +
     (config.buildTime ? ' (built ' + config.buildTime + ')' : ''));
   var source = element('div', 'sourceInfo', footer, 'This project is free and open source: ');
-  var link = element('a', 'sourceLink', source, 'github.com/itsPLK/ps5-webkit-autoloader');
-  link.href = 'https://github.com/itsPLK/ps5-webkit-autoloader';
+  var link = element('a', 'sourceLink', source, 'github.com/victorgmbraga/ps5-webkit-autoloader');
+  link.href = 'https://github.com/victorgmbraga/ps5-webkit-autoloader';
 
   var percent = 0;
   var finished = false;

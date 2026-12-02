@@ -29,7 +29,7 @@ This autoloader does it differently:
 
 You need an existing jailbreak to send the installer ELF.
 
-1. Download `webkit-autoloader-installer_vX.Y.Z.elf` from the [Releases](https://github.com/itsPLK/ps5-webkit-autoloader/releases) page.
+1. Download `webkit-autoloader-installer_vX.Y.Z.elf` from the [Releases](https://github.com/victorgmbraga/ps5-webkit-autoloader/releases) page.
 2. Send it to your PS5 with your existing payload loader (for example `elfldr`).
 3. The installer opens the browser to cache the homescreen page, creates the **WebKit Autoloader** app, and exits.
 4. **Reboot once**, then launch **WebKit Autoloader** from the homescreen.
@@ -71,6 +71,7 @@ a local preview. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Credits
 
+* **[itsPLK](https://github.com/itsPLK)** — original [ps5-webkit-autoloader](https://github.com/itsPLK/ps5-webkit-autoloader) and [ps5-webkit-remote-loader](https://github.com/itsPLK/ps5-webkit-remote-loader)
 * **[ufm42](https://github.com/ufm42)** — [Wobkot](https://github.com/ufm42/wobkot), the active userland, ROP, and Relapse base
 * **[EchoStretch](https://github.com/EchoStretch)** — [kstuff-ng](https://github.com/EchoStretch/kstuff-ng), the embedded runtime payload
 * **[soniciso1](https://github.com/soniciso1)**, **[ntfargo](https://github.com/ntfargo)** & contributors — [Relapse](https://github.com/soniciso1/relapse)
@@ -89,13 +90,3 @@ This project is licensed under the GPL-3.0 License.
 
 ## Donate
 - [donate to PLK](DONATE.md)
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=itsplk%2Fps5-webkit-autoloader&type=date&releases=&legend=bottom-right">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=itsplk/ps5-webkit-autoloader&type=date&theme=dark&legend=bottom-right" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=itsplk/ps5-webkit-autoloader&type=date&legend=bottom-right" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=itsplk/ps5-webkit-autoloader&type=date&legend=bottom-right" />
- </picture>
-</a>

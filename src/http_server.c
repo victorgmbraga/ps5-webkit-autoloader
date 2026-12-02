@@ -213,6 +213,8 @@ enum MHD_Result http_on_request(void *cls, struct MHD_Connection *conn,
         } else {
             const char *oom = "500 Internal Server Error\n";
             resp = MHD_create_response_from_buffer(strlen(oom), (void *)oom, MHD_RESPMEM_PERSISTENT);
+            if (resp != NULL)
+                MHD_add_response_header(resp, "Content-Type", "text/plain");
             http_status = MHD_HTTP_INTERNAL_SERVER_ERROR;
         }
     } else if (strcmp(url, ROUTE_CLEAR_WEBKIT_DATA) == 0) {

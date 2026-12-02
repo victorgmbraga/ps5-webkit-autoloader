@@ -10,7 +10,6 @@ include/.file_registry.stamp
 include/wkali_version.h
 assets/param.json
 assets/icon0.png
-assets/icon.ico
 frontend/installer-page/logo.svg
 frontend/dist/
 

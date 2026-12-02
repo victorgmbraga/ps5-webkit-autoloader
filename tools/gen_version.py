@@ -22,11 +22,9 @@ The custom suffix is also shown in the PS5 homescreen app title.
 Usage:
     gen_version.py                 # (re)generate version header and app metadata
     gen_version.py --print         # print the full version string
-    gen_version.py --page-config PATH  # emit standalone UI build information
 """
 
 import datetime
-import json
 import os
 import re
 import subprocess
@@ -135,17 +133,6 @@ def main(argv=None):
         return 0
     if argv and argv[0] == "--build-time":
         print(get_version_info()["build_time"])
-        return 0
-    if argv and argv[0] == "--title":
-        info = get_version_info()
-        print(f"WebKit Autoloader v{info['full']} by PLK (built {info['build_time']})")
-        return 0
-
-    if len(argv) == 2 and argv[0] == "--page-config":
-        info = get_version_info()
-        config = {"version": info["full"], "buildTime": info["build_time"]}
-        data = "window.WKAL_PAGE = " + json.dumps(config).replace("<", "\\u003c") + ";\n"
-        write_if_changed(os.path.abspath(argv[1]), data.encode("utf-8"))
         return 0
 
     info = get_version_info()
