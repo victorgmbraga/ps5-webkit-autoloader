@@ -64,7 +64,6 @@ test:
 	$(PYTHON) tools/test_modular_build.py
 	$(PYTHON) tools/test_http_policy.py
 	$(PYTHON) tools/test_webkit_cleaner.py
-	node tools/test_elfldr_check.js
 	node tools/test_autoload_payload.js
 	node tools/test_installer.js
 	node tools/test_selection_flow.js

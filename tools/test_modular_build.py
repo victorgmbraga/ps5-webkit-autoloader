@@ -85,5 +85,7 @@ with tempfile.TemporaryDirectory() as temporary:
             "homescreen page should have no target payload args")
     require(not os.path.isfile(os.path.join(output_no_payload, "autoload.elf")),
             "homescreen page must not stage a target payload ELF")
+    require(not os.path.isfile(os.path.join(output_no_payload, "payloads", "autoload.js")),
+            "homescreen page must not stage the PC-host autoload.js")
 
 print("Modular Wobkot + Relapse staging passed")

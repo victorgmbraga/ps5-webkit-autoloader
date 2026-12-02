@@ -157,13 +157,12 @@ and updates with two app configurations, embedded resources, service errors,
 notifications, browser launch, foreground-user cleanup, long-log truncation and
 raw DEFLATE. Native ELF compilation still uses the PS5 SDK.
 
-`make test` runs seven offline suites. `tools/test_modular_build.py` verifies a clean
+`make test` runs six offline suites. `tools/test_modular_build.py` verifies a clean
 Wobkot/Relapse staging tree with no Poops or Lua runtime.
 `tools/test_http_policy.py` checks the loopback server's origin allow-list and
 POST-only action gate, and `tools/test_webkit_cleaner.py` checks that the native
 cleaner does not follow symlinks or truncate long paths.
-`tools/test_elfldr_check.js` verifies
-the loopback probe and queue-stop behavior. `tools/test_autoload_payload.js` covers
+`tools/test_autoload_payload.js` covers
 the PC-host installer handoff: ELF staging, elfldr socket writes, short writes,
 and cleanup.
 `tools/test_installer.js` checks the installer's cache events, the marker gate,

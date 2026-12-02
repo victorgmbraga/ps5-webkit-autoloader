@@ -91,6 +91,9 @@ def main():
     # 2. Copy modular engine files from remote-loader
     copy_tree(os.path.join(loader_dir, "src"), os.path.join(output_dir, "src"))
     copy_tree(os.path.join(loader_dir, "shared"), os.path.join(output_dir, "shared"))
+    shared_readme = os.path.join(output_dir, "shared", "README.md")
+    if os.path.isfile(shared_readme):
+        os.unlink(shared_readme)
     copy_file_tree(
         os.path.join(loader_dir, "vendor", "wobkot"),
         os.path.join(output_dir, "vendor", "wobkot"),
@@ -124,8 +127,11 @@ def main():
     # 4. Copy payloads
     relapse_src = os.path.join(loader_dir, "payloads", "relapse.js")
     shutil.copy2(relapse_src, os.path.join(output_dir, "payloads", "relapse.js"))
-    shutil.copy2(os.path.join(repo_root, "payloads", "autoload.js"), os.path.join(output_dir, "payloads", "autoload.js"))
-    shutil.copy2(os.path.join(repo_root, "payloads", "autoloader.js"), os.path.join(output_dir, "payloads", "autoloader.js"))
+    if args.payload_bin:
+        shutil.copy2(os.path.join(repo_root, "payloads", "autoload.js"),
+                     os.path.join(output_dir, "payloads", "autoload.js"))
+    shutil.copy2(os.path.join(repo_root, "payloads", "autoloader.js"),
+                 os.path.join(output_dir, "payloads", "autoloader.js"))
 
     # 5. Copy frontend appearance
     shutil.copy2(os.path.join(repo_root, "frontend", "autoloader", "style.css"), os.path.join(output_dir, "style.css"))
