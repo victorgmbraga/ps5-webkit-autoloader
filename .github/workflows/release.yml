@@ -55,6 +55,8 @@ jobs:
         run: make test-native
 
       - name: Build WebKit Autoloader Installer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x build_release.sh
           ./build_release.sh

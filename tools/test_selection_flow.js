@@ -309,7 +309,7 @@ function testSelectExploit(options) {
     'Makefile should not build separate chain pages');
 
   // Generated frontend/dist may belong to an older build. The modular staging
-  // test constructs a clean tree and verifies both active exploit assets.
+  // test constructs a clean tree and verifies the staged Wobkot/Relapse assets.
 
   // 8. The server holds no selection state and gates manifest per request:
   const httpServer = fs.readFileSync('src/http_server.c', 'utf8');

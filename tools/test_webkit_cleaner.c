@@ -144,13 +144,42 @@ int main(int argc, char **argv) {
     assert(exists("/user/home/0000002b/keep"));
     assert_content("/user/home/0000002b/keep", "other user");
 
-    /* If webkit/shell itself is a symlink, refuse to traverse it. */
+    /* An over-long path (>= 1024 bytes) must be rejected without truncation. */
+    {
+        char levels[5][2048];
+        char path[2048] = "/user/home/0000002a/webkit/shell";
+        char component[200];
+        memset(component, 'x', sizeof(component) - 1);
+        component[sizeof(component) - 1] = '\0';
+
+        for (int i = 0; i < 5; i++) {
+            size_t used = strlen(path);
+            int len = snprintf(path + used, sizeof(path) - used, "/%s", component);
+            assert(len > 0 && (size_t)len < sizeof(path) - used);
+            make_dir(path);
+            strcpy(levels[i], path);
+        }
+        assert(strlen(path) >= 1024);
+        make_file("/user/home/0000002a/webkit/shell/sibling", "clean me");
+
+        assert(installer_clear_webkit_data() == -1);
+        assert(!exists("/user/home/0000002a/webkit/shell/sibling"));
+        assert(exists(levels[4]));
+
+        for (int i = 4; i >= 0; i--) {
+            char real_dir[2048];
+            mkpath(real_dir, sizeof(real_dir), levels[i]);
+            assert(__real_rmdir(real_dir) == 0);
+        }
+    }
+
+    /* If webkit/shell itself is a symlink, refuse to traverse it and fail. */
     char shell_path[2048];
     mkpath(shell_path, sizeof(shell_path),
            "/user/home/0000002a/webkit/shell");
     assert(rmdir(shell_path) == 0);
     assert(symlink("/user/home/0000002b", shell_path) == 0);
-    assert(installer_clear_webkit_data() == 0);
+    assert(installer_clear_webkit_data() == -1);
     assert(is_symlink("/user/home/0000002a/webkit/shell"));
     assert(exists("/user/home/0000002b/keep"));
     assert_content("/user/home/0000002b/keep", "other user");

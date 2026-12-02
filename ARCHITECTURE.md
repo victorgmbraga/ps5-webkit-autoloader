@@ -13,7 +13,7 @@ modular page, without an iframe or generated-code patches.
 ## Runtime
 
 `tools/build_modular_page.py` stages the modular frontend directory (`index.html`,
-`style.css`, `app.js`, `src/`, `vendor/wobkot/`, `offsets/`, `shared/`, and
+`style.css`, `app.js`, `src/`, `vendor/wobkot/`, `shared/`, and
 `payloads/`). The homescreen build embeds `kstuff-launcher.elf` in `shared/`.
 The entry page (`index.html`) is lightweight (~1.3 KB), while all scripts, Wobkot
 firmware data, and binaries are pre-cached individually via HTML5 AppCache
@@ -56,7 +56,9 @@ The server's only selection logic is deciding per request whether to include the
 in memory or C variables.
 
 The Wobkot adapter rejects unsupported firmware before running WebKit. The active
-range is 3.00–13.60. The former Poops and Lua layers are not packaged.
+WebKit/Relapse range is 3.00–13.60. The former Poops and Lua layers are not
+packaged (intentionally omitted for code simplicity; Relapse requires an active
+network interface even when all assets are served from AppCache).
 
 ## Build
 
@@ -82,12 +84,11 @@ submodule:
 `frontend/autoloader/style.css` and `app.js` provide the log panel, progress bar,
 and status footer on the autoloader page. The script moves the existing console into the panel and observes
 its log lines for progress; it never wraps the exploit or replaces its APIs.
-Completion waits for the queue summary. An existing stock elfldr is shown as
-failures stay visible in the log. The page template supplies the footer's version and build time. No external web
+Completion waits for the queue summary; failures stay visible in the log. The page template supplies the footer's version and build time. No external web
 resources are required after the AppCache installation completes.
 
 `tools/download_deps.sh` downloads the pinned EchoStretch/kstuff-ng v1.00 release
-asset, caching a verified digest sidecar. kexp is the binary bundled by remote-loader. Initialize
+asset and verifies it against the repository-pinned SHA-256 digest, caching a sidecar for offline rebuilds. kexp is the binary bundled by remote-loader. Initialize
 submodules recursively because remote-loader pins Wobkot as its own submodule:
 
 ```sh

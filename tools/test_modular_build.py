@@ -64,4 +64,15 @@ with tempfile.TemporaryDirectory() as temporary:
     require(all(position >= 0 for position in order), "modular index is missing Wobkot or orchestrator")
     require(order == sorted(order), "Wobkot scripts or first payload are out of order")
 
+    missing = subprocess.run([
+        sys.executable, os.path.join(ROOT, "tools", "build_modular_page.py"),
+        "--output-dir", os.path.join(temporary, "missing"),
+        "--loader-dir", LOADER,
+        "--version", "test",
+        "--build-time", "test",
+        "--elfldr-bin", os.path.join(temporary, "does-not-exist.elf"),
+        "--elfldr-name", "kstuff-launcher.elf",
+    ], cwd=ROOT, capture_output=True, text=True)
+    require(missing.returncode != 0, "missing --elfldr-bin must fail instead of staging stock elfldr")
+
 print("Modular Wobkot + Relapse staging passed")

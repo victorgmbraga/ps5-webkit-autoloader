@@ -37,7 +37,6 @@
 
   var percent = 0;
   var finished = false;
-  var sent = false;
   function update(next, message, state) {
     percent = Math.max(percent, next);
     bar.style.width = percent + '%';
@@ -55,14 +54,12 @@
     if (summary) {
       finished = true;
       if (Number(summary[1]) !== 0) update(percent, 'Autoload failed. See the log above.', 'error');
-      else update(100, sent ? 'Autoload finished.' : 'Launcher started.', 'done');
+      else update(100, 'kstuff-ng launcher started.', 'done');
       return;
     }
     if (/queue stopped:/.test(text)) {
       finished = true;
       if (error) update(percent, 'Stopped. See the log above.', 'error');
-      else if (/ELF loader is already accepting connections/.test(text))
-        update(100, 'ELF loader already running. Nothing to do.', 'done');
       else update(percent, 'Stopped. See the log above.', 'stopped');
       return;
     }
@@ -71,11 +68,8 @@
       return;
     }
     if (finished) return;
-    if (/Autoload: sent \d+ bytes/.test(text)) {
-      sent = true;
-      update(98, 'Finishing autoload...');
-    } else if (/Staging and sending|Autoload: staging/i.test(text)) update(95, 'Loading autoload payload...');
-    else if (/Wobkot Relapse completed|Created bin thread|kernel exploit complete, we are root/i.test(text)) update(90, 'ELF loader ready...');
+    if (/kstuff-ng launcher embedded/i.test(text)) update(95, 'Starting kstuff-ng...');
+    else if (/Wobkot Relapse completed|Created bin thread|kernel exploit complete, we are root/i.test(text)) update(90, 'Starting kstuff-ng...');
     else if (/Achieved jailbreak|ps9_stage4.*PASS/i.test(text)) update(80, 'Privileges ready...');
     else if (/Achieved (?:unrestricted kernel RW|kernel ARW)|ps8_stage3.*PASS/i.test(text)) update(65, 'Kernel read/write ready...');
     else if (/Wobkot Relapse|===RELAPSE===|kernel exploit starting/i.test(text)) update(40, 'Starting kernel exploit...');

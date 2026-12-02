@@ -9,6 +9,7 @@
  */
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -20,6 +21,7 @@
 
 #define WKAL_USER_HOME_BASE "/user/home"
 #define WKAL_CLEANER_MAX_PATH 1024
+#define WKAL_CLEANER_MAX_DEPTH 32
 
 static int child_path(char *out, size_t out_size, const char *dir,
                       const char *name) {
@@ -31,7 +33,12 @@ static int child_path(char *out, size_t out_size, const char *dir,
     return 0;
 }
 
-static int rm_rf_contents(const char *dir_path) {
+static int rm_rf_contents(const char *dir_path, int depth) {
+    if (depth >= WKAL_CLEANER_MAX_DEPTH) {
+        installer_log(INSTALLER_LOG_PREFIX " Directory nesting too deep: %s\n", dir_path);
+        return -1;
+    }
+
     DIR *dir = opendir(dir_path);
     if (!dir)
         return -1;
@@ -61,7 +68,7 @@ static int rm_rf_contents(const char *dir_path) {
             if (unlink(path) != 0)
                 ret = -1;
         } else if (S_ISDIR(st.st_mode)) {
-            if (rm_rf_contents(path) != 0)
+            if (rm_rf_contents(path, depth + 1) != 0)
                 ret = -1;
             if (rmdir(path) != 0)
                 ret = -1;
@@ -94,21 +101,27 @@ int installer_clear_webkit_data(void) {
 
     struct stat st;
     if (lstat(shell_path, &st) != 0) {
+        if (errno == ENOENT) {
+            installer_log(INSTALLER_LOG_PREFIX
+                          " No webkit/shell for current user %08x, nothing to clear\n",
+                          (unsigned int)user_id);
+            return 0;
+        }
         installer_log(INSTALLER_LOG_PREFIX
-                      " No webkit/shell for current user %08x, nothing to clear\n",
-                      (unsigned int)user_id);
-        return 0;
+                      " Cannot inspect %s (errno=%d)\n",
+                      shell_path, errno);
+        return -1;
     }
 
     if (!S_ISDIR(st.st_mode)) {
         installer_log(INSTALLER_LOG_PREFIX
                       " webkit/shell for user %08x is not a directory; refusing to follow it\n",
                       (unsigned int)user_id);
-        return 0;
+        return -1;
     }
 
     installer_log(INSTALLER_LOG_PREFIX " Clearing %s ...\n", shell_path);
-    if (rm_rf_contents(shell_path) == 0) {
+    if (rm_rf_contents(shell_path, 0) == 0) {
         installer_log(INSTALLER_LOG_PREFIX
                       " Cleared webkit/shell for current user %08x\n",
                       (unsigned int)user_id);

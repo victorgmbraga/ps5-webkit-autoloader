@@ -75,15 +75,16 @@ $(INSTALLER_LOGO): assets/icon.svg
 payload-deps:
 	./tools/download_deps.sh
 
-$(KSTUFF_BIN): payload-deps
+$(KSTUFF_BIN):
+	./tools/download_deps.sh
 	@test -s $@
 
-$(KSTUFF_LAUNCHER): $(KSTUFF_BIN) launcher/bootstrap.c tools/build_kstuff_launcher.sh
+$(KSTUFF_LAUNCHER): $(KSTUFF_BIN) launcher/bootstrap.c tools/build_kstuff_launcher.sh $(wildcard third_party/ps5-elfldr/*.c third_party/ps5-elfldr/*.h)
 	./tools/build_kstuff_launcher.sh
 
 # Homescreen page: kstuff-ng is embedded in the launcher, so there is no target
 # payload and no runtime listener.
-page: payload-deps $(KSTUFF_LAUNCHER)
+page: $(KSTUFF_LAUNCHER)
 	@mkdir -p build/autoloader
 	$(PYTHON) tools/build_modular_page.py \
 	    --output-dir build/autoloader \

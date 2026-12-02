@@ -18,11 +18,11 @@ WebKit exploits are usually loaded by pointing your PS5's DNS at some server hos
 
 This autoloader does it differently:
 
-- **Fully offline, no third-party DNS.** After a one-time install, everything is served straight from your PS5. There's nothing external to go down or change behind your back.
-- **One-time setup, then a homescreen shortcut.** Once it's installed, you don't need a PC or the internet — just launch "WebKit Autoloader" from the homescreen and you're done.
+- **Self-contained cache, no third-party DNS.** After a one-time install, all files are cached straight on your PS5. There is no external server to go down or change behind your back.
+- **One-time setup, then a homescreen shortcut.** Once it's installed, you don't need a PC or internet access — just launch "WebKit Autoloader" from the homescreen (note: Wobkot Relapse requires an active network interface/link, such as Wi-Fi or Ethernet, even without internet access; the Poops offline fallback was intentionally omitted for code simplicity).
 - **kstuff-ng starts automatically.** The exploit embeds a one-shot launcher; no ELF is sent over a payload socket. After the chain runs, kstuff-ng is already running in its own process.
 
-> This build intentionally does not include `autoload.txt` or Payload Manager. The homescreen app always launches kstuff-ng.
+> This build intentionally does not include `autoload.txt`, `elfldr` (port 9021), or Payload Manager. The homescreen app always launches **kstuff-ng** via Wobkot Relapse. Wobkot supports firmwares **3.00–13.60**, while **kstuff-ng** itself only runs on firmwares supported by the bundled kstuff-ng release.
 
 
 ## Setup Instructions

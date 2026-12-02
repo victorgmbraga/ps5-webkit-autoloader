@@ -28,7 +28,10 @@ jobs:
           node-version: '20'
 
       - name: Run offline tests
-        run: make test
+        run: |
+          node --check frontend/autoloader/app.js
+          node --check payloads/autoloader.js
+          make test
 
       - name: Run native helper tests
         run: make test-native

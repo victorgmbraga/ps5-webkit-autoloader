@@ -1,10 +1,13 @@
 #include <string.h>
 
 #include "http_policy.h"
+#include "wkali_port.h"
 
-/* The installer page is served by this same loopback server.
- * Keep this port in sync with WKALI_PORT in include/wkali.h. */
-#define WKAL_ORIGIN_LOCAL "http://127.0.0.1:18181"
+#define WKAL_STR_HELPER(x) #x
+#define WKAL_STR(x) WKAL_STR_HELPER(x)
+
+/* The installer page is served by this same loopback server. */
+#define WKAL_ORIGIN_LOCAL "http://127.0.0.1:" WKAL_STR(WKALI_PORT)
 
 /* Required on action routes. A cross-origin HTML form cannot set it, and a
  * cross-origin fetch that tries is stopped by the CORS preflight above. */

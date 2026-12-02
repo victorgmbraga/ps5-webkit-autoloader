@@ -6,7 +6,6 @@ every generated asset gets a dark background and ~10% padding added.
 
 Outputs:
   assets/icon0.png                        PS5 homescreen icon (512x512)
-  assets/icon.ico                         Windows .exe icon (16-256px)
 
 Rendering: rsvg-convert when available (installed in the ps5-webkit-autoloader-sdk
 docker image), qlmanage as the built-in macOS fallback. Run via `make icons`.
@@ -14,7 +13,6 @@ docker image), qlmanage as the built-in macOS fallback. Run via `make icons`.
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -22,14 +20,12 @@ import tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MASTER = os.path.join(ROOT, "assets", "icon.svg")
 ICON0 = os.path.join(ROOT, "assets", "icon0.png")
-ICON_ICO = os.path.join(ROOT, "assets", "icon.ico")
 
 VIEWBOX = 1024
 ART_RADIUS = 510.04  # outermost extent of the master art (ring reaches y=1022.08)
 PAD_FRACTION = 0.1
 SCALE = (1.0 - 2.0 * PAD_FRACTION) * (VIEWBOX / 2.0) / ART_RADIUS
 TRANSLATE = VIEWBOX * (1.0 - SCALE) / 2.0
-ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 
 BG_GRADIENT = """    <radialGradient id="wkalBg" cx="50%" cy="50%" r="75%">
       <stop offset="0%" stop-color="#0e182b"/>
@@ -100,18 +96,6 @@ def find_renderer():
     )
 
 
-def build_ico(pngs):
-    """Assemble PNG blobs into a Windows .ico (Vista+ PNG-in-ICO format)."""
-    header = struct.pack("<HHH", 0, 1, len(pngs))
-    entries = b""
-    offset = 6 + 16 * len(pngs)
-    for size, data in pngs:
-        w = 0 if size >= 256 else size
-        entries += struct.pack("<BBBBHHII", w, w, 0, 0, 1, 32, len(data), offset)
-        offset += len(data)
-    return header + entries + b"".join(data for _, data in pngs)
-
-
 def main():
     with open(MASTER, "r") as f:
         master_src = f.read()
@@ -124,16 +108,12 @@ def main():
         with open(wrapper_path, "w") as f:
             f.write(wrapper)
 
-        # PS5 homescreen icon (512x512) and Windows .exe icon (16-256px)
+        # PS5 homescreen icon (512x512)
         with open(ICON0, "wb") as f:
             f.write(render(wrapper_path, 512))
-        pngs = [(size, render(wrapper_path, size)) for size in ICO_SIZES]
-        with open(ICON_ICO, "wb") as f:
-            f.write(build_ico(pngs))
 
     print("Generated icon assets from assets/icon.svg:")
-    for path in (ICON0, ICON_ICO):
-        print(f"  {os.path.relpath(path, ROOT)} ({os.path.getsize(path)} bytes)")
+    print(f"  {os.path.relpath(ICON0, ROOT)} ({os.path.getsize(ICON0)} bytes)")
     return 0
 
 

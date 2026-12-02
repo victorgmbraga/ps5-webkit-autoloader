@@ -108,7 +108,9 @@ def main():
             os.unlink(retired)
 
     # 3. Copy shared binaries
-    if args.elfldr_bin and os.path.exists(args.elfldr_bin):
+    if args.elfldr_bin:
+        if not os.path.isfile(args.elfldr_bin):
+            raise SystemExit(f"Error: elfldr binary not found: {args.elfldr_bin}")
         for name in os.listdir(os.path.join(output_dir, "shared")):
             if name.startswith("elfldr-ps5") and name.endswith(".elf"):
                 os.unlink(os.path.join(output_dir, "shared", name))

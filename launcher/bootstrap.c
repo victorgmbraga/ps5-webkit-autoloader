@@ -42,12 +42,6 @@ int main(void) {
     return -1;
   }
 
-  // Do not spawn another copy when the homescreen page is launched again.
-  if(elfldr_find_pid("kstuff.elf") > 0) {
-    LOG_PUTS("kstuff.ng is already running");
-    return 0;
-  }
-
   // backup my privileges
   if(!(vnode=kernel_get_proc_rootdir(mypid))) {
     LOG_PUTS("kernel_get_proc_rootdir failed");
@@ -65,6 +59,11 @@ int main(void) {
   if(elfldr_raise_privileges(mypid)) {
     LOG_PUTS("Unable to raise privileges");
     ret = -1;
+  } else if(elfldr_find_pid("kstuff.elf") > 0) {
+    // Check after raising privileges so KERN_PROC_ALL can see unjailed
+    // processes outside SceRedisServer's jail.
+    LOG_PUTS("kstuff.ng is already running");
+    ret = 0;
   } else {
     signal(SIGCHLD, SIG_IGN);
     ret = elfldr_spawn(-1, argv, kstuff_elf, kstuff_elf_size);

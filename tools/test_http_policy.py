@@ -24,6 +24,7 @@ def main():
                 "-D_GNU_SOURCE",
                 "-Wall",
                 "-Werror",
+                "-I" + os.path.join(ROOT, "include"),
                 "-I" + os.path.join(ROOT, "src"),
                 os.path.join(ROOT, "src", "http_policy.c"),
                 os.path.join(ROOT, "tools", "test_http_policy.c"),

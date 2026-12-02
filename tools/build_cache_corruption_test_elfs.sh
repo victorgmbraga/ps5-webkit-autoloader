@@ -44,5 +44,5 @@ echo "=== [3/3] Restoring normal SIMULATE=0 build ==="
 build 0
 
 echo ""
-echo "Done. Test payloads (send to PS5 via elfldr / Payload Manager):"
+echo "Done. Test payloads (send to PS5 via your payload loader):"
 ls -la installer.elf installer-simulate-once.elf installer-simulate-always.elf

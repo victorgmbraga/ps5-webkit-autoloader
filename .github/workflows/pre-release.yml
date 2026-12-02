@@ -7,7 +7,7 @@ on:
         description: 'Branch to build from'
         type: string
         required: false
-        default: dev
+        default: main
       custom_version:
         description: 'Optional version suffix appended to the base version (e.g. cache-test -> 0.2.2-cache-test). Leave empty for auto 0.2.2-pre-<githash>.'
         type: string
@@ -71,6 +71,8 @@ jobs:
         run: make test-native
 
       - name: Build WebKit Autoloader Installer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x build_release.sh
           ./build_release.sh
