@@ -1,8 +1,8 @@
 // PS5 WebKit Autoloader: unified orchestrator.
 //
 // 1. Checks if the process is already jailbroken (uid 0).
-// 2. Selects Wobkot Relapse or Poops from firmware and network status.
-// 3. Runs the selected exploit.  The exploit embeds the kstuff-ng launcher,
+// 2. Selects Wobkot Relapse.
+// 3. Runs Wobkot Relapse.  The exploit embeds the kstuff-ng launcher,
 //    which spawns kstuff.ng natively; no ELF is sent over a socket.
 // 4. The PC-host setup page passes an installer ELF in api.args.  In that one
 //    legacy path, autoload.js is executed after elfldr comes up, exactly like
@@ -48,47 +48,12 @@ async function isJailbroken(api) {
 }
 
 function selectExploit(api) {
-  let fw = 0;
-
-  const params = typeof location !== "undefined" && location.search
-    ? new URLSearchParams(location.search) : null;
-  const fwArg = params ? params.get("fw") : null;
-
-  let match = typeof navigator !== "undefined" && navigator.userAgent
-    ? /PlayStation 5\/(\d+\.\d+)/.exec(navigator.userAgent) : null;
-  if (!match && fwArg) match = ["PlayStation 5/" + fwArg, fwArg];
-
-  if (match) {
-    fw = parseFloat(match[1]);
-  } else if (typeof api.fw === "string" && api.fw !== "unknown") {
-    fw = parseFloat(api.fw);
-  }
-
-  const isOnline = typeof navigator !== "undefined" && !!navigator.onLine;
-
-  if (fw < 7.00 || (fw > 12.00 && fw <= 13.60)) {
-    return {
-      file: "payloads/relapse.js",
-      fallback: "relapse.js",
-      args: [],
-      reason: fw < 7.00
-        ? "Poops profiles begin at FW 7.00"
-        : "FW > 12.00 requires Relapse",
-    };
-  }
-  if (isOnline) {
-    return {
-      file: "payloads/relapse.js",
-      fallback: "relapse.js",
-      args: [],
-      reason: "network active",
-    };
-  }
+  // Poops is no longer packaged. Wobkot Relapse is the only exploit chain.
   return {
-    file: "payloads/poops.js",
-    fallback: "poops.js",
+    file: "payloads/relapse.js",
+    fallback: "relapse.js",
     args: [],
-    reason: "offline mode (FW 7.00-12.00)",
+    reason: "Wobkot Relapse",
   };
 }
 

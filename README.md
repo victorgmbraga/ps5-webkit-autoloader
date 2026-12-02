@@ -74,7 +74,7 @@ The build pins the kstuff-ng v1.00 release asset and verifies its SHA-256 before
 If you want to create or test your own WebKit payloads, check out [ps5-webkit-remote-loader](https://github.com/itsPLK/ps5-webkit-remote-loader), which this project is based on. It lets you send and run JavaScript payloads directly over the network on port 9027.
 
 Build both release artifacts with `./build_release.sh` (Docker required). The modular
-page uses remote-loader's vendored Wobkot userland with Relapse and Poops.
+page uses remote-loader's vendored Wobkot userland with Relapse.
 `autoloader.js` owns exploit selection. On the homescreen page it hands off to
 the embedded `kstuff-launcher.elf`; `kexp` loads that launcher, which spawns
 kstuff-ng in a fresh process without opening port 9021. The separate PC host
@@ -87,7 +87,6 @@ a local preview. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 * **[ufm42](https://github.com/ufm42)** — [Wobkot](https://github.com/ufm42/wobkot), the active userland, ROP, and Relapse base
 * **[EchoStretch](https://github.com/EchoStretch)** — [kstuff-ng](https://github.com/EchoStretch/kstuff-ng), the embedded runtime payload
-* **[jordyidk](https://github.com/jordyidk)** & contributors — [slopkit (Poops)](https://github.com/jordyidk/slopkit)
 * **[soniciso1](https://github.com/soniciso1)**, **[ntfargo](https://github.com/ntfargo)** & contributors — [Relapse](https://github.com/soniciso1/relapse)
 * **[john-tornblom](https://github.com/john-tornblom)** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk/) and [elfldr](https://github.com/ps5-payload-dev/elfldr)
 * See [ps5-webkit-remote-loader](https://github.com/itsPLK/ps5-webkit-remote-loader) for runtime and toolchain credits.

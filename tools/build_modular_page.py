@@ -7,9 +7,8 @@ served normally via HTTP or cached individually via AppCache:
   - style.css, app.js
   - src/ (runtime scripts from remote-loader)
   - vendor/wobkot/ (Wobkot firmware implementation and deferred kernel scripts)
-  - offsets/ and the private ROP worker used only when Poops is selected
   - shared/ (kstuff launcher, or stock elfldr plus installer for the PC host)
-  - payloads/ (autoloader orchestrator, Poops, Wobkot Relapse, autoload.js)
+  - payloads/ (autoloader orchestrator, Wobkot Relapse, autoload.js)
   - optional installer ELF for the PC host setup page
 """
 
@@ -25,6 +24,7 @@ from gen_version import get_version_info
 RETIRED_RUNTIME_FILES = (
     "firmware.js", "rop.js", "webkit.js", "socket_test.js",
     "lua-vm.js", "utils/mem.js", "utils/syscalls.js",
+    "main.js", "utils/rop_slave.js",
 )
 
 
@@ -84,14 +84,12 @@ def main():
     if os.path.isdir(output_dir):
         shutil.rmtree(output_dir)
     os.makedirs(os.path.join(output_dir, "src"), exist_ok=True)
-    os.makedirs(os.path.join(output_dir, "offsets"), exist_ok=True)
     os.makedirs(os.path.join(output_dir, "shared"), exist_ok=True)
     os.makedirs(os.path.join(output_dir, "payloads"), exist_ok=True)
     os.makedirs(os.path.join(output_dir, "vendor", "wobkot"), exist_ok=True)
 
     # 2. Copy modular engine files from remote-loader
     copy_tree(os.path.join(loader_dir, "src"), os.path.join(output_dir, "src"))
-    copy_tree(os.path.join(loader_dir, "offsets"), os.path.join(output_dir, "offsets"))
     copy_tree(os.path.join(loader_dir, "shared"), os.path.join(output_dir, "shared"))
     copy_file_tree(
         os.path.join(loader_dir, "vendor", "wobkot"),
@@ -126,9 +124,6 @@ def main():
     # 4. Copy payloads
     relapse_src = os.path.join(loader_dir, "payloads", "relapse.js")
     shutil.copy2(relapse_src, os.path.join(output_dir, "payloads", "relapse.js"))
-    poops_src = os.path.join(loader_dir, "payloads", "poops.js")
-    shutil.copy2(poops_src, os.path.join(output_dir, "payloads", "poops.js"))
-
     shutil.copy2(os.path.join(repo_root, "payloads", "autoload.js"), os.path.join(output_dir, "payloads", "autoload.js"))
     shutil.copy2(os.path.join(repo_root, "payloads", "autoloader.js"), os.path.join(output_dir, "payloads", "autoloader.js"))
 

@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
   `autoload.txt`/Payload Manager flow.
 * The PC host setup page keeps the stock elfldr plus installer ELF for the
   one-time installation path.
+* Removed the Poops exploit path; the homescreen app always uses Wobkot Relapse.
 
 ### Security
 * Bind the installer HTTP server to `127.0.0.1` only and replace the `*` CORS

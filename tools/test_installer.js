@@ -121,7 +121,7 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
 
   // Successful install clears both pending and legacy exploit keys.
   const rerun = setup('frontend/installer-page/index.html',
-    { fw: '11.00', seed: { wkal_exploit: 'poops', wkal_pending: 'relapse' } });
+    { fw: '11.00', seed: { wkal_exploit: 'relapse', wkal_pending: 'relapse' } });
   rerun.listeners.cached();
   await flush();
   assert.equal(rerun.saved.get('wkal_pending'), undefined, 'pending must be cleared');

@@ -3,8 +3,7 @@
 //   1. On the PC host page it probes 127.0.0.1:9021 for the stock ELF loader;
 //      the homescreen page has no installer args and skips this.
 //   2. It probes if the process is already jailbroken (uid 0).
-//   3. If exploitation is needed, it selects Wobkot Relapse or Poops from
-//      firmware and network status.
+//   3. If exploitation is needed, it selects Wobkot Relapse.
 //   4. It dynamically executes the selected exploit via api.executePayload().
 //   5. Homescreen: the embedded kstuff launcher is already running. PC host:
 //      it executes autoload.js to stream the installer ELF to elfldr.
@@ -191,8 +190,11 @@ function testSelectExploit(options) {
   assert.equal(incomplete.target(), undefined, 'Incomplete cache must not redirect');
   assert.match(incomplete.nodes.status.textContent, /incomplete/);
 
-  // 5. Automatic exploit dispatch mirrors the pre-Wobkot policy.
-  for (const fw of ['12.02', '12.70', '13.00', '13.60']) {
+  // 5. Wobkot Relapse is the only packaged exploit, online or offline.
+  for (const fw of ['3.00', '3.10', '3.20', '4.00', '4.02', '4.03', '4.50', '4.51',
+                    '5.00', '5.02', '5.10', '5.50', '6.00', '6.72', '7.00', '7.61',
+                    '8.60', '9.00', '9.05', '9.60', '10.01', '11.00', '11.40',
+                    '12.00', '12.02', '12.70', '13.00', '13.60']) {
     for (const onLine of [true, false]) {
       const choice = testSelectExploit({ fw, onLine });
       assert(choice.file.endsWith('relapse.js'), fw + ' must choose Wobkot Relapse');
@@ -200,30 +202,14 @@ function testSelectExploit(options) {
     }
   }
 
-  for (const fw of ['3.00', '3.10', '3.20', '4.00', '4.02', '4.03', '4.50', '4.51',
-                    '5.00', '5.02', '5.10', '5.50', '6.00', '6.72']) {
-    for (const onLine of [true, false]) {
-      const choice = testSelectExploit({ fw, onLine });
-      assert(choice.file.endsWith('relapse.js'), fw + ' has no Poops profile');
-    }
-  }
-
-  for (const fw of ['7.00', '7.61', '8.60', '9.00', '9.05', '9.60', '10.01', '11.00',
-                    '11.40', '12.00']) {
-    const online = testSelectExploit({ fw, onLine: true });
-    assert(online.file.endsWith('relapse.js'), fw + ' online must choose Relapse');
-    const offline = testSelectExploit({ fw, onLine: false });
-    assert(offline.file.endsWith('poops.js'), fw + ' offline must choose Poops');
-  }
-
-  // Desktop query parameters follow the same firmware rules.
+  // Desktop query parameters follow the same rule.
   const desk905 = testSelectExploit({ ua: 'Mozilla/5.0', search: '?fw=9.05', onLine: true });
   assert(desk905.file.endsWith('relapse.js'));
   assert.deepEqual([...desk905.args], []);
   const desk905Offline = testSelectExploit({
     ua: 'Mozilla/5.0', search: '?fw=9.05', onLine: false,
   });
-  assert(desk905Offline.file.endsWith('poops.js'));
+  assert(desk905Offline.file.endsWith('relapse.js'));
 
   const desk1300 = testSelectExploit({ ua: 'Mozilla/5.0', search: '?fw=13.00', onLine: false });
   assert(desk1300.file.endsWith('relapse.js'));
@@ -287,9 +273,9 @@ function testSelectExploit(options) {
   // Flow C: PC-host installer mode -> executes the selected exploit, then autoload.js.
   for (const selection of [
     { fw: '11.00', onLine: true, exploit: /relapse\.js/ },
-    { fw: '11.00', onLine: false, exploit: /poops\.js/ },
+    { fw: '11.00', onLine: false, exploit: /relapse\.js/ },
     { fw: '9.05', onLine: true, exploit: /relapse\.js/ },
-    { fw: '9.05', onLine: false, exploit: /poops\.js/ },
+    { fw: '9.05', onLine: false, exploit: /relapse\.js/ },
   ]) {
     const api = makeMockApi({ elfldrRunning: false, jailbroken: false });
     // Mock global fetch for embedded files
@@ -402,6 +388,6 @@ function testSelectExploit(options) {
       'src/http_server.c should still gate the manifest per request: ' + present);
   }
 
-  console.log('Selection flow passed: firmware/network auto-dispatch, ' +
+  console.log('Selection flow passed: Wobkot Relapse dispatch, ' +
     'embedded kstuff launcher, PC-host installer mode, and one modular index page.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

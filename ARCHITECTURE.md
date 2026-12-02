@@ -2,7 +2,7 @@
 
 This repository installs an offline homescreen app and bundles a modular HTML
 page built by `third_party/ps5-webkit-remote-loader`. Remote-loader owns WebKit,
-the Wobkot firmware implementation, native-call ROP, Relapse, Poops, and the payload runtime.
+the Wobkot firmware implementation, native-call ROP, Relapse, and the payload runtime.
 It also owns the shared native installer helpers and SDK Docker recipe. This
 repository provides `include/installer_config.h` for its app name, title ID,
 assets and log prefix. Remote-loader has no dependency on this repository.
@@ -29,16 +29,12 @@ The homescreen page runs `payloads/autoloader.js` as its selection orchestrator:
    args and skip this legacy probe.
 2. `isJailbroken(api)` probes if the process already has root privileges (`uid 0`
    via `syscall(24)`). If already jailbroken, it skips the kernel exploit.
-3. If exploitation is needed, `selectExploit(api)` applies the automatic policy:
-   - **3.00–6.x**: Wobkot Relapse (Poops profiles begin at 7.00)
-   - **12.02–13.60**: Wobkot Relapse
-   - **7.00–12.00 with an active network interface**: Wobkot Relapse
-   - **7.00–12.00 offline**: Poops
+3. If exploitation is needed, `selectExploit(api)` always selects Wobkot Relapse
+   for the supported firmware range.
 4. The orchestrator pre-fetches the chosen exploit code. In the PC host setup
    mode it also pre-fetches `payloads/autoload.js` and the installer ELF.
 5. The orchestrator executes the chosen exploit via `await api.executePayload(exploitCode)`.
-   Both choices share Wobkot's userland and on-screen logging. Poops lazily starts
-   its isolated worker-chain backend only when selected. The exploit's kexp stage
+   Wobkot's userland and on-screen logging are shared. The exploit's kexp stage
    loads the ELF configured as `ELFLDR_ELF` and runs its entry in a fresh process.
 6. On the homescreen page `ELFLDR_ELF` is `shared/kstuff-launcher.elf`. Its
    bootstrap embeds kstuff-ng and calls `elfldr_spawn()` to start it as a separate
@@ -67,8 +63,7 @@ The server's only selection logic is deciding per request whether to include the
 in memory or C variables.
 
 The Wobkot adapter rejects unsupported firmware before running WebKit. The active
-range is 3.00–13.60. Poops' compatibility offsets cover 7.00–13.60; selection
-uses it only through 12.00. The former Lua translation layer is not packaged.
+range is 3.00–13.60. The former Poops and Lua layers are not packaged.
 
 ## Build
 
@@ -76,9 +71,9 @@ The build stages the upstream remote-loader sources without modifying the
 submodule:
 
 - `make page`: verify/download dependencies, build the embedded
-  `kstuff-launcher.elf`, then stage remote-loader's Wobkot runtime, Poops
-  compatibility assets, both exploit payloads, `autoloader.js`, and the launcher
-  into `build/autoloader/`.
+  `kstuff-launcher.elf`, then stage remote-loader's Wobkot runtime, the
+  `autoloader.js` orchestrator, the Relapse payload, and the launcher into
+  `build/autoloader/`.
 - `make all`: stage the installer page, stable pointer and generated HTML; generate
   a compressed C registry and AppCache manifest; compile `installer.elf` with the
   PS5 SDK. Both installers compile remote-loader's `installer/common` sources;
@@ -163,7 +158,7 @@ notifications, browser launch, foreground-user cleanup, long-log truncation and
 raw DEFLATE. Native ELF compilation still uses the PS5 SDK.
 
 `make test` runs seven offline suites. `tools/test_modular_build.py` verifies a clean
-Wobkot staging tree with Poops' isolated compatibility assets and no Lua runtime.
+Wobkot/Relapse staging tree with no Poops or Lua runtime.
 `tools/test_http_policy.py` checks the loopback server's origin allow-list and
 POST-only action gate, and `tools/test_webkit_cleaner.py` checks that the native
 cleaner does not follow symlinks or truncate long paths.
