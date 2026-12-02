@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory() as temporary:
     require(not present("payloads/autoload.js"), "PC-host autoload.js was staged")
     require(not present("payloads/lua/relapse.lua"), "stale Lua Relapse survived the clean build")
     require(not os.path.isdir(os.path.join(output, "offsets")), "retired Poops offsets were staged")
-    for retired in ("firmware.js", "rop.js", "webkit.js", "main.js", "utils/rop_slave.js"):
+    for retired in ("firmware.js", "rop.js", "webkit.js", "main.js", "kexp.js", "utils/rop_slave.js"):
         require(not present("src/" + retired), "retired runtime file was staged: " + retired)
     require(not present("shared/README.md"), "shared README was staged in AppCache")
 

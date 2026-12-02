@@ -22,7 +22,7 @@ from gen_version import get_version_info
 RETIRED_RUNTIME_FILES = (
     "firmware.js", "rop.js", "webkit.js", "socket_test.js",
     "lua-vm.js", "utils/mem.js", "utils/syscalls.js",
-    "main.js", "utils/rop_slave.js",
+    "main.js", "kexp.js", "utils/rop_slave.js",
 )
 
 
