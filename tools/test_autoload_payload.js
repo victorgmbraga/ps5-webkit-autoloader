@@ -82,10 +82,11 @@ async function run(options = {}) {
   assert.deepEqual(ok.events, ['autoload.elf', 'map']);
 
   // Custom named payload passed via payload args.
-  const custom = await run({ args: ['ps5-unified-autoloader-v0.1.6-e7093cd.elf'] });
+  const customName = 'webkit-autoloader-installer-test.elf';
+  const custom = await run({ args: [customName] });
   assert.ifError(custom.error);
   assert.deepEqual(custom.sent, [...custom.bytes]);
-  assert.deepEqual(custom.events, ['ps5-unified-autoloader-v0.1.6-e7093cd.elf', 'map']);
+  assert.deepEqual(custom.events, [customName, 'map']);
 
   // Input and mapping failures send nothing.
   for (const options of [{ fetchFails: true }, { badElf: true }, { mmapFails: true }]) {
