@@ -1,19 +1,15 @@
 // PS5 WebKit Autoloader: unified orchestrator.
 //
-// 1. Checks if an ELF loader daemon is already listening on loopback port 9021.
-// 2. Checks if the process is already jailbroken (uid 0).
-// 3. If exploitation is needed, selects Wobkot Relapse or Poops from firmware
-//    and network status, matching the pre-Wobkot automatic policy.
-// 4. Pre-fetches all needed assets before kernel exploit runs.
-// 5. Executes the chosen exploit via api.executePayload().
-// 6. Executes autoload.js to stage and stream the target ELF to elfldr on 9021.
+// 1. Checks if the process is already jailbroken (uid 0).
+// 2. Selects Wobkot Relapse or Poops from firmware and network status.
+// 3. Runs the selected exploit.  The exploit embeds the kstuff-ng launcher,
+//    which spawns kstuff.ng natively; no ELF is sent over a socket.
+// 4. The PC-host setup page passes an installer ELF in api.args.  In that one
+//    legacy path, autoload.js is executed after elfldr comes up, exactly like
+//    the old setup flow.  Homescreen pages have no args and stop after the
+//    exploit.
 
-const NR = {
-  SOCKET: 0x61,
-  CONNECT: 0x62,
-  CLOSE: 6,
-  GETUID: 24,
-};
+const NR = { SOCKET: 0x61, CONNECT: 0x62, CLOSE: 6, GETUID: 24 };
 
 function failed(val) {
   return (val.low | 0) === -1;
@@ -111,46 +107,54 @@ async function fetchText(primary, fallback) {
 return async function (api) {
   await api.log("[*] WebKit Autoloader initialized", "info");
 
-  // Step 1: Check if ELF loader is already running
-  const elfldrActive = await isElfldrRunning(api);
-  if (elfldrActive) {
-    await api.log("[+] ELF loader is already active on 127.0.0.1:9021. Skipping kernel exploit and autoload.", "success");
-    return;
+  const installerName = api && Array.isArray(api.args) && api.args[0]
+    ? String(api.args[0]) : null;
+  const installerMode = !!installerName;
+
+  // Homescreen pages embed the launcher in the exploit and never open 9021.
+  // The PC host setup page still uses elfldr to deliver the installer ELF.
+  if (installerMode) {
+    const elfldrActive = await isElfldrRunning(api);
+    if (elfldrActive) {
+      await api.log("[+] ELF loader is already active on 127.0.0.1:9021. Skipping kernel exploit and installer handoff.", "success");
+      return;
+    }
+    await api.log("[*] No active ELF loader on 9021.", "info");
+  } else {
+    await api.log("[*] Embedded kstuff-ng launcher mode; no payload socket.", "info");
   }
 
-  await api.log("[*] No active ELF loader on 9021.", "info");
-
-  // Step 2: Check if already jailbroken
   const jb = await isJailbroken(api);
   if (jb) {
-    await api.log("[+] Process is already jailbroken (uid 0). Skipping kernel exploit and autoload.", "success");
+    await api.log("[+] Process is already jailbroken (uid 0). Skipping kernel exploit.", "success");
     return;
   }
 
-  // Step 3: Determine which exploit to run
   const choice = selectExploit(api);
   await api.log(`[*] Auto-dispatch: selected ${choice.file} (${choice.reason})`, "info");
 
-  // Step 4: Pre-fetch all needed resources BEFORE kernel exploit runs
   const exploitCode = await fetchText(choice.file, choice.fallback);
-  const autoloadCode = await fetchText("payloads/autoload.js", "autoload.js");
-
-  const elfName = (api && Array.isArray(api.args) && api.args[0]) || "autoload.elf";
-  await api.log(`[*] Pre-fetching ${elfName}...`, "info");
+  let autoloadCode = null;
   let elfBytes = null;
-  try {
-    const elfResp = await fetch(elfName);
-    if (elfResp.ok) {
-      elfBytes = await elfResp.arrayBuffer();
-    }
-  } catch (e) {}
 
-  // Step 5: Run the selected exploit
+  if (installerMode) {
+    autoloadCode = await fetchText("payloads/autoload.js", "autoload.js");
+    await api.log(`[*] Pre-fetching installer ${installerName}...`, "info");
+    try {
+      const elfResp = await fetch(installerName);
+      if (elfResp.ok) elfBytes = await elfResp.arrayBuffer();
+    } catch (e) {}
+  }
+
   const exploitResult = await api.executePayload(exploitCode, choice.args || []);
   if (exploitResult && exploitResult.failed)
-    throw new Error(choice.file + " failed; refusing to send the ELF payload");
+    throw new Error(choice.file + " failed; refusing to continue");
 
-  // Step 6: Transfer the autoloader ELF payload
-  await api.log(`[*] Staging and sending ${elfName}...`, "info");
-  await api.executePayload(autoloadCode, [elfName, elfBytes]);
+  if (!installerMode) {
+    await api.log("[+] kstuff-ng launcher embedded; exploit handoff complete.", "success");
+    return;
+  }
+
+  await api.log(`[*] Staging and sending installer ${installerName}...`, "info");
+  await api.executePayload(autoloadCode, [installerName, elfBytes]);
 };

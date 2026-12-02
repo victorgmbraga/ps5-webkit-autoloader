@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">PS5 WebKit Autoloader</h1>
 &nbsp;
-<p align="center">Automatically loads the WebKit exploit and your elf payloads.<br>Supports firmwares <b>3.00&ndash;13.60</b>.</p>
+<p align="center">Automatically loads the WebKit exploit and <b>kstuff-ng</b>.<br>Supports firmwares <b>3.00&ndash;13.60</b>.</p>
 
 <p align="center">
     <b>Other Autoloaders:</b><br>
@@ -20,7 +20,9 @@ This autoloader does it differently:
 
 - **Fully offline, no third-party DNS.** After a one-time install from your PC, everything is served straight from your PS5. There's nothing external to go down or change behind your back.
 - **One-time setup, then a homescreen shortcut.** Once it's installed, you don't need a PC or the internet — just launch "WebKit Autoloader" from the homescreen and you're done.
-- **Payloads loaded the way you already know.** After the exploit chain runs, your payloads are sent just like in [Y2JB](https://github.com/itsPLK/ps5-y2jb-autoloader) / [BD-JB](https://github.com/itsPLK/ps5-bdjb-autoloader) / [Lua](https://github.com/itsPLK/ps5-lua-autoloader) autoloaders — via **Payload Manager**, or a custom `autoload.txt`.
+- **kstuff-ng starts automatically.** The exploit embeds a one-shot launcher; no ELF is sent over a payload socket. After the chain runs, kstuff-ng is already running in its own process.
+
+> This build intentionally does not include `autoload.txt` or Payload Manager. The homescreen app always launches kstuff-ng.
 
 
 ## Setup Instructions
@@ -30,7 +32,7 @@ There are two ways to set up the autoloader, depending on whether you're already
 ### Already jailbroken? Just load the installer ELF
 
 1. Download `webkit-autoloader-installer_vX.Y.Z.elf` from the [Releases](https://github.com/itsPLK/ps5-webkit-autoloader/releases) page.
-2. Send it to your PS5 with `elfldr`, or launch it from Payload Manager.
+2. Send it to your PS5 with your existing payload loader (for example `elfldr`).
 3. The installer opens the browser to cache the autoloader page, creates the **WebKit Autoloader** app on the homescreen, and exits.
 4. **Reboot once**, then launch **WebKit Autoloader** from the homescreen.
 
@@ -45,64 +47,24 @@ If you aren't jailbroken yet, you'll need to host the exploit locally on your PC
 
 ## How to Use
 
-There are two ways to configure payloads:
+After the one-time install, just launch **WebKit Autoloader** from the homescreen. It runs the WebKit exploit and starts **kstuff-ng** automatically; there is no payload configuration.
 
-### 🟢 Option 1: Payload Manager
-
-If no `autoload.txt` config is found, the autoloader will automatically launch **[Payload Manager](https://github.com/itsPLK/ps5-payload-manager)** — a fully-featured PS5 payload manager with a web UI. This lets you configure and send payloads directly from your browser, without needing to manually set up config files or transfer ELF files ahead of time.
-
-Just run the autoloader — if there's nothing configured, Payload Manager starts automatically.
-
-> **Note:** Payload Manager also has its own built-in autoload feature, which lets you configure payloads to load automatically on startup — all managed through its web UI. This is separate from the `autoload.txt` mechanism described below.
-
----
-
-### ⚙️ Option 2: Manual Config (`autoload.txt`)
-
-For a fixed, automated payload chain, you can configure payloads manually:
-
-- Create a directory named `ps5_autoloader`.
-- Inside this directory, place your `.elf` / `.bin` files, and an `autoload.txt` file.
-  - In `autoload.txt`, list the files you want to load, one filename per line.
-  - Filenames are case-sensitive — ensure each name exactly matches the file.
-  - You can add lines like `!1000` to make the loader wait 1000 ms before sending the next payload.
-- Put the `ps5_autoloader` directory in one of these locations (priority order - highest first):
-  - Root of a USB drive
-  - Internal drive: `/data/ps5_autoloader`
-
-> **Note:** When an `autoload.txt` config is found, Payload Manager is **not** launched automatically. If you also want Payload Manager available, place `pldmgr.elf` in your `ps5_autoloader` directory and add it to `autoload.txt`.
+The PC host setup page still uses the existing one-time installer flow. The runtime homescreen page does not open a payload socket.
 
 ## Additional Info
 
 <Details>
 <Summary><i>How to update the autoloader?</i></Summary>
 
-The autoloader content is cached on the console, so updating is exactly the same as the initial install. Simply follow the **[Setup Instructions](#setup-instructions)** using the new release files. 
+The autoloader content is cached on the console, so updating is exactly the same as the initial install. Simply follow the **[Setup Instructions](#setup-instructions)** using the new release files.
 
-The latest installer payload will re-create the homescreen app and refresh the cached page for you. Your payloads and `autoload.txt` on USB / internal storage are never touched.
+The latest installer payload will re-create the homescreen app and refresh the cached page for you.
 </Details>
 
 <Details>
-<Summary><i>How to use a custom ELF Loader?</i></Summary>
+<Summary><i>Which kstuff-ng version is bundled?</i></Summary>
 
-The autoloader uses a custom version of **elfldr** that only accepts connections from the PS5 itself (localhost). This improves security by preventing unauthorized devices on your network from sending payloads to your console.
-
-If you want to use a "normal" ELF Loader that allows sending payloads from any device, you can simply load it through **Payload Manager**.
-
-Alternatively, if you are using a manual config file (`autoload.txt`):
-1. Place your custom ELF Loader (e.g. `elfldr.elf`) in the `ps5_autoloader` directory.
-2. Add `elfldr.elf` to your `autoload.txt`.
-3. **Note**: If you are loading other payloads right after `elfldr.elf` in your `autoload.txt`, add a sleep command immediately after it (like `!4000` to sleep for 4 seconds) to give the new ELF Loader time to start up and listen before subsequent payloads are sent.
-
-Example `autoload.txt`:
-```text
-# Load custom ELF Loader
-elfldr.elf
-# Give it 4 seconds to start up (only needed if sending more payloads)
-!4000
-# Send other payloads
-etaHEN.elf
-```
+The build pins the kstuff-ng v1.00 release asset and verifies its SHA-256 before embedding it into the one-shot launcher. Updating kstuff-ng requires rebuilding the launcher and installer from the source tree.
 </Details>
 
 ---
@@ -113,13 +75,18 @@ If you want to create or test your own WebKit payloads, check out [ps5-webkit-re
 
 Build both release artifacts with `./build_release.sh` (Docker required). The modular
 page uses remote-loader's vendored Wobkot userland with Relapse and Poops.
-`autoloader.js` remains the first payload and owns exploit selection; `autoload.js`
-is executed last, after the selected exploit has started elfldr. Run `make test` for the offline
-checks and `make dev` for a local preview. See [ARCHITECTURE.md](ARCHITECTURE.md).
+`autoloader.js` owns exploit selection. On the homescreen page it hands off to
+the embedded `kstuff-launcher.elf`; `kexp` loads that launcher, which spawns
+kstuff-ng in a fresh process without opening port 9021. The separate PC host
+page still uses the stock elfldr plus installer ELF for the one-time setup.
+`make page` compiles the launcher and therefore needs the PS5 SDK; `make all`
+runs it inside Docker. Run `make test` for the offline checks and `make dev` for
+a local preview. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Credits
 
 * **[ufm42](https://github.com/ufm42)** — [Wobkot](https://github.com/ufm42/wobkot), the active userland, ROP, and Relapse base
+* **[EchoStretch](https://github.com/EchoStretch)** — [kstuff-ng](https://github.com/EchoStretch/kstuff-ng), the embedded runtime payload
 * **[jordyidk](https://github.com/jordyidk)** & contributors — [slopkit (Poops)](https://github.com/jordyidk/slopkit)
 * **[soniciso1](https://github.com/soniciso1)**, **[ntfargo](https://github.com/ntfargo)** & contributors — [Relapse](https://github.com/soniciso1/relapse)
 * **[john-tornblom](https://github.com/john-tornblom)** — [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk/) and [elfldr](https://github.com/ps5-payload-dev/elfldr)

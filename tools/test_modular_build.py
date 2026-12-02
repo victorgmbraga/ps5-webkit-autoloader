@@ -71,4 +71,22 @@ with tempfile.TemporaryDirectory() as temporary:
     require(all(position >= 0 for position in order), "modular index is missing Wobkot or orchestrator")
     require(order == sorted(order), "Wobkot scripts or first payload are out of order")
 
+    # Homescreen mode: no target ELF; autoloader gets an empty args list.
+    output_no_payload = os.path.join(temporary, "page-no-payload")
+    subprocess.run([
+        sys.executable, os.path.join(ROOT, "tools", "build_modular_page.py"),
+        "--output-dir", output_no_payload,
+        "--loader-dir", LOADER,
+        "--version", "test",
+        "--build-time", "test",
+        "--elfldr-bin", elfldr,
+        "--elfldr-name", "kstuff-launcher.elf",
+    ], cwd=ROOT, check=True)
+    with open(os.path.join(output_no_payload, "index.html"), encoding="utf-8") as stream:
+        no_payload_html = stream.read()
+    require('args: []' in no_payload_html,
+            "homescreen page should have no target payload args")
+    require(not os.path.isfile(os.path.join(output_no_payload, "autoload.elf")),
+            "homescreen page must not stage a target payload ELF")
+
 print("Modular Wobkot + Poops staging passed")

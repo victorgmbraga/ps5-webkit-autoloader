@@ -8,12 +8,13 @@ served normally via HTTP or cached individually via AppCache:
   - src/ (runtime scripts from remote-loader)
   - vendor/wobkot/ (Wobkot firmware implementation and deferred kernel scripts)
   - offsets/ and the private ROP worker used only when Poops is selected
-  - shared/ (shellcode and elfldr daemon)
+  - shared/ (kstuff launcher, or stock elfldr plus installer for the PC host)
   - payloads/ (autoloader orchestrator, Poops, Wobkot Relapse, autoload.js)
-  - <target>.elf (payload binary)
+  - optional installer ELF for the PC host setup page
 """
 
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -116,8 +117,11 @@ def main():
                 os.unlink(os.path.join(output_dir, "shared", name))
         shutil.copy2(args.elfldr_bin, os.path.join(output_dir, "shared", args.elfldr_name))
 
-    if args.payload_bin and os.path.exists(args.payload_bin):
+    if args.payload_bin:
+        if not os.path.exists(args.payload_bin):
+            raise SystemExit(f"payload ELF not found: {args.payload_bin}")
         shutil.copy2(args.payload_bin, os.path.join(output_dir, args.payload_name))
+    payload_args = [args.payload_name] if args.payload_bin else []
 
     # 4. Copy payloads
     relapse_src = os.path.join(loader_dir, "payloads", "relapse.js")
@@ -140,7 +144,7 @@ def main():
     html = html.replace("[[VERSION_PLACEHOLDER]]", version)
     html = html.replace("[[BUILD_TIME_PLACEHOLDER]]", build_time)
     html = html.replace("[[ELFLDR_FILENAME]]", args.elfldr_name)
-    html = html.replace("[[PAYLOAD_ELF_FILENAME]]", args.payload_name)
+    html = html.replace("[[AUTOLOADER_ARGS]]", json.dumps(payload_args))
 
     with open(os.path.join(output_dir, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
@@ -148,7 +152,10 @@ def main():
     print(f"Staged modular autoloader into {output_dir}")
     print(f"  entry:       index.html ({len(html)} bytes)")
     print(f"  elfldr:      shared/{args.elfldr_name}")
-    print(f"  payload ELF: {args.payload_name}")
+    if payload_args:
+        print(f"  payload ELF: {payload_args[0]}")
+    else:
+        print("  payload ELF: none (launcher is embedded)")
     return 0
 
 

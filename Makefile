@@ -27,11 +27,16 @@ ifndef BUILD_TITLE
 BUILD_TITLE := $(shell $(PYTHON) tools/gen_version.py --title)
 endif
 
-# Modular autoloader page carrying autoloader.js (selection orchestrator),
-# Wobkot Relapse, Poops, autoload.js, autoload.elf, and elfldr.elf.
-# All assets are cached individually via AppCache or served via HTTP.
+# Modular homescreen page carrying autoloader.js and the embedded kstuff-ng
+# launcher. The PC host page carries the stock elfldr plus installer ELF for
+# the one-time setup flow.
 ELFLDR_TAG ?= $(shell git -C third_party/ps5-elfldr describe --tags --always 2>/dev/null || echo v0.27-b57d0e9)
 ELFLDR_VIRTUAL := shared/elfldr-ps5-$(ELFLDR_TAG).elf
+KSTUFF_TAG ?= v1.00
+KSTUFF_BIN := build/deps/kstuff.elf
+KSTUFF_LAUNCHER := build/deps/kstuff-launcher.elf
+KSTUFF_LAUNCHER_NAME := kstuff-launcher.elf
+export KSTUFF_TAG
 APP_PAGE := build/autoloader/index.html
 HOST_PAGE := build/host/index.html
 STAGE := frontend/dist
@@ -39,8 +44,6 @@ REGISTRY := include/file_registry.h include/file_registry.c
 ICONS := assets/icon0.png assets/icon.ico
 INSTALLER_LOGO := frontend/installer-page/logo.svg
 HOST_PAYLOAD ?= $(ELF)
-PAYLOAD_TAG ?= $(shell git -C third_party/ps5-unified-autoloader describe --tags --always 2>/dev/null || echo v0.1.6-e7093cd)
-AUTOLOAD_PAYLOAD_VIRTUAL ?= ps5-unified-autoloader-$(PAYLOAD_TAG).elf
 HOST_PAYLOAD_VIRTUAL ?= $(if $(filter-out installer.elf,$(notdir $(HOST_PAYLOAD))),$(notdir $(HOST_PAYLOAD)),webkit-autoloader-installer_v$(BUILD_VERSION).elf)
 
 # Optional cache-repair hardware test builds; use make clean all when changing.
@@ -82,19 +85,23 @@ $(INSTALLER_LOGO): assets/icon.svg
 payload-deps:
 	./tools/download_deps.sh
 
-# Modular autoloader page directory carrying autoloader.js first, the selected
-# Poops/Relapse exploit second, and autoload.js/target ELF last.
-page: payload-deps
+$(KSTUFF_BIN): payload-deps
+	@test -s $@
+
+$(KSTUFF_LAUNCHER): $(KSTUFF_BIN) launcher/bootstrap.c tools/build_kstuff_launcher.sh
+	./tools/build_kstuff_launcher.sh
+
+# Homescreen page: kstuff-ng is embedded in the launcher, so there is no target
+# payload and no runtime listener.
+page: payload-deps $(KSTUFF_LAUNCHER)
 	@mkdir -p build/autoloader
 	$(PYTHON) tools/build_modular_page.py \
 	    --output-dir build/autoloader \
 	    --loader-dir $(LOADER) \
 	    --title "$(BUILD_TITLE)" \
 	    --version $(BUILD_VERSION) \
-	    --elfldr-name $(notdir $(ELFLDR_VIRTUAL)) \
-	    --elfldr-bin build/deps/elfldr.elf \
-	    --payload-name $(AUTOLOAD_PAYLOAD_VIRTUAL) \
-	    --payload-bin build/deps/autoload.elf
+	    --elfldr-name $(KSTUFF_LAUNCHER_NAME) \
+	    --elfldr-bin $(KSTUFF_LAUNCHER)
 
 registry: version page $(INSTALLER_LOGO)
 	rm -rf $(STAGE)
@@ -130,6 +137,6 @@ dev: page
 
 clean:
 	rm -rf $(STAGE) build/autoloader build/host
-	rm -f $(ELF) $(REGISTRY) include/wkali_version.h webkit-autoloader-host.py
+	rm -f $(ELF) $(REGISTRY) include/wkali_version.h webkit-autoloader-host.py $(KSTUFF_LAUNCHER)
 
 .PHONY: all version print-version test test-native icons payload-deps page registry host dev clean

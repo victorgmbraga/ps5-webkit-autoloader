@@ -55,7 +55,7 @@
     if (summary) {
       finished = true;
       if (Number(summary[1]) !== 0) update(percent, 'Autoload failed. See the log above.', 'error');
-      else update(100, sent ? 'Autoload finished.' : 'Payloads finished.', 'done');
+      else update(100, sent ? 'Autoload finished.' : 'Launcher started.', 'done');
       return;
     }
     if (/queue stopped:/.test(text)) {

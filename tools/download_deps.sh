@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Download pinned elfldr and unified-autoloader release assets for the HTML build.
-# Assets and verified digest sidecars are cached under build/deps/.
+# Download the pinned stock elfldr (PC host setup) and kstuff-ng (homescreen
+# runtime) release assets. Assets and verified digest sidecars are cached under
+# build/deps/.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Shared elfldr (same ELF across all exploit chains)
+# Stock elfldr used only by the one-time PC host setup path.
 ELFLDR_SUBMODULE="$ROOT/third_party/ps5-elfldr"
 ELFLDR_REPO="itsPLK/ps5-elfldr"
 ELFLDR_DEST="$ROOT/build/deps/elfldr.elf"
 
-# Bundled autoload payload
-PAYLOAD_SUBMODULE="$ROOT/third_party/ps5-unified-autoloader"
-PAYLOAD_REPO="itsPLK/ps5-unified-autoloader"
-PAYLOAD_DEST="$ROOT/build/deps/autoload.elf"
+# kstuff-ng is embedded into the homescreen launcher by build_kstuff_launcher.sh.
+KSTUFF_REPO="EchoStretch/kstuff-ng"
+KSTUFF_TAG="${KSTUFF_TAG:-v1.00}"
+KSTUFF_DEST="$ROOT/build/deps/kstuff.elf"
 
 # Fetch the pinned release, verify the payload, and download it if needed.
 # Exit codes: 0 = asset ready, 3 = already present and verified.
@@ -138,14 +139,7 @@ if [ ! -e "$ELFLDR_SUBMODULE/.git" ]; then
     exit 1
 fi
 
-if [ ! -e "$PAYLOAD_SUBMODULE/.git" ]; then
-    echo "Error: ps5-unified-autoloader submodule is not initialised."
-    echo "Run: git submodule update --init"
-    exit 1
-fi
-
 ELFLDR_TAG="${ELFLDR_TAG:-$(git -C "$ELFLDR_SUBMODULE" describe --tags --always 2>/dev/null || echo v0.27-b57d0e9)}"
-PAYLOAD_TAG="${PAYLOAD_TAG:-$(git -C "$PAYLOAD_SUBMODULE" describe --tags --always 2>/dev/null || echo v0.1.6-e7093cd)}"
 
 download_release "$ELFLDR_REPO" "$ELFLDR_TAG" "$ELFLDR_DEST"
-download_release "$PAYLOAD_REPO" "$PAYLOAD_TAG" "$PAYLOAD_DEST"
+download_release "$KSTUFF_REPO" "$KSTUFF_TAG" "$KSTUFF_DEST"

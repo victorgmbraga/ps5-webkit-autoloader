@@ -1,11 +1,13 @@
 // The autoloader builds a single standalone index.html page carrying
 // payloads/autoloader.js as a unified orchestrator. At runtime:
-//   1. It probes 127.0.0.1:9021 for an active ELF loader.
+//   1. On the PC host page it probes 127.0.0.1:9021 for the stock ELF loader;
+//      the homescreen page has no installer args and skips this.
 //   2. It probes if the process is already jailbroken (uid 0).
 //   3. If exploitation is needed, it selects Wobkot Relapse or Poops from
 //      firmware and network status.
 //   4. It dynamically executes the selected exploit via api.executePayload().
-//   5. It dynamically executes autoload.js to stream autoload.elf to elfldr.
+//   5. Homescreen: the embedded kstuff launcher is already running. PC host:
+//      it executes autoload.js to stream the installer ELF to elfldr.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -242,7 +244,7 @@ function testSelectExploit(options) {
     return {
       executed,
       logs,
-      args: ['custom.elf'],
+      args: options.args || ['custom.elf'],
       log: async (msg, type) => { logs.push({ msg, type }); },
       p: {
         malloc: size => { const p = pointer(next); next += size; return p; },
@@ -273,16 +275,16 @@ function testSelectExploit(options) {
     assert(api.logs.some(l => l.msg.includes('ELF loader is already active')));
   }
 
-  // Flow B: Process is already root / jailbroken -> skips exploit and autoload
+  // Flow B: Process is already root / jailbroken -> skips exploit and payload
   {
-    const api = makeMockApi({ elfldrRunning: false, jailbroken: true });
+    const api = makeMockApi({ elfldrRunning: false, jailbroken: true, args: [] });
     const run = await runner(api);
     if (typeof run === 'function') await run(api);
     assert.equal(api.executed.length, 0, 'Must not execute any sub-payload if already jailbroken');
     assert(api.logs.some(l => l.msg.includes('Process is already jailbroken')));
   }
 
-  // Flow C: Neither -> executes the selected exploit, then autoload.js.
+  // Flow C: PC-host installer mode -> executes the selected exploit, then autoload.js.
   for (const selection of [
     { fw: '11.00', onLine: true, exploit: /relapse\.js/ },
     { fw: '11.00', onLine: false, exploit: /poops\.js/ },
@@ -322,7 +324,43 @@ function testSelectExploit(options) {
     }
   }
 
-  // A failed kernel exploit must leave autoload.js last and unexecuted.
+  // Flow D: homescreen page -> exploit only; the kstuff launcher is embedded
+  // and there is no installer/autoload.js handoff.
+  {
+    const api = makeMockApi({ elfldrRunning: false, jailbroken: false, args: [] });
+    const originalFetch = globalThis.fetch;
+    const fetched = [];
+    globalThis.fetch = async url => {
+      fetched.push(String(url));
+      return { ok: true, text: async () => '// code for ' + url };
+    };
+    const oldUA = globalThis.navigator;
+    const oldLocation = globalThis.location;
+    try {
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { userAgent: 'PlayStation 5/11.00', onLine: true },
+        configurable: true,
+      });
+      globalThis.location = { search: '' };
+      const run = await runner(api);
+      if (typeof run === 'function') await run(api);
+      assert.equal(api.executed.length, 1, 'Homescreen mode must not execute autoload.js');
+      assert.match(api.executed[0].code, /relapse\.js/);
+      assert(api.logs.some(l => l.msg.includes('kstuff-ng launcher embedded')));
+      assert(!fetched.some(url => url.includes('autoload.js')),
+        'Homescreen mode must not fetch autoload.js');
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (oldUA === undefined) delete globalThis.navigator;
+      else Object.defineProperty(globalThis, 'navigator', {
+        value: oldUA, configurable: true,
+      });
+      if (oldLocation === undefined) delete globalThis.location;
+      else globalThis.location = oldLocation;
+    }
+  }
+
+  // A failed kernel exploit must leave the installer handoff unexecuted.
   {
     const api = makeMockApi({ elfldrRunning: false, jailbroken: false, exploitFails: true });
     const originalFetch = globalThis.fetch;
@@ -365,5 +403,5 @@ function testSelectExploit(options) {
   }
 
   console.log('Selection flow passed: firmware/network auto-dispatch, ' +
-    'orchestrator-first/autoload-last execution, and one modular index page.');
+    'embedded kstuff launcher, PC-host installer mode, and one modular index page.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

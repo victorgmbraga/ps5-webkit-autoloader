@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+* The homescreen app now starts **kstuff-ng** directly from an embedded one-shot
+  launcher. There is no runtime elfldr daemon, no payload socket, and no
+  `autoload.txt`/Payload Manager flow.
+* The PC host setup page keeps the stock elfldr plus installer ELF for the
+  one-time installation path.
+
 ### Security
 * Bind the installer HTTP server to `127.0.0.1` only and replace the `*` CORS
   policy with an origin allow-list.
